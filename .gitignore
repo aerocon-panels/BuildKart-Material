@@ -18,3 +18,8 @@ secrets.json
 *.pem
 *.key
 worker/src/sync.token
+bin/
+obj/
+.vs/
+*.user
+node_modules/

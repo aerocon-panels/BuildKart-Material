@@ -1057,3 +1057,13 @@ body { background: #f7f8fb; color: #172033; }
   color: #c00;
   font-size: 13px;
 }
+.bison-size-grid .product-art {
+  aspect-ratio: 761 / 489;
+}
+
+.bison-size-grid .product-art img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}

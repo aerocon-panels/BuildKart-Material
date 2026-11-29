@@ -34,6 +34,14 @@ import { loadCatalog, loadProductImages, signUpCustomer } from './api.js';
 
 const CUSTOMER_DEFAULTS = { name: '', phone: '', project: '', address: '', pin: '' };
 
+// The code still uses the internal category name 'Bison Boards'.
+// This only changes the name customers see on screen.
+function displayCategoryName(value) {
+  if (value === 'All materials') return 'All Products';
+  if (value === 'Bison Boards') return 'Cement Boards';
+  return value;
+}
+
 function formatStorePhone(phone) {
   const digits = phone.replace(/[^\d]/g, '');
   return digits.startsWith('91') ? `+91 ${digits.slice(2)}` : `+${digits}`;
@@ -239,16 +247,17 @@ function App() {
   }, [catalogMode, aerocon75Variants, aerocon50Variants]);
   const filteredProducts = useMemo(() => {
     const query = search.trim().toLowerCase();
-    const sourceProducts = category === 'Bison Boards' ? bisonProducts : storeProducts;
-    const result = sourceProducts.filter((product) => {
+    // storeProducts only has the main product of each category, so the
+    // Cement Boards tab shows just the one main card. Its sizes open on the next page.
+    const result = storeProducts.filter((product) => {
       const categoryMatches = category === 'All materials' || product.category === category;
       const searchMatches = `${product.name} ${product.category} ${product.spec} ${product.description}`.toLowerCase().includes(query);
       return categoryMatches && searchMatches;
     });
     if (sort === 'price-low') result.sort((first, second) => first.rate - second.rate);
     if (sort === 'price-high') result.sort((first, second) => second.rate - first.rate);
-    return category === 'Bison Boards' ? result.slice(0, 5) : result;
-  }, [storeProducts, bisonProducts, category, search, sort]);
+    return result;
+  }, [storeProducts, category, search, sort]);
 
   const isCartRoute = currentPath === '/cart';
   const isCheckoutRoute = currentPath === '/checkout';
@@ -484,7 +493,7 @@ function App() {
           </span>
         </div>
         <label className="header-search">
-          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search Aerocon panels, Bison boards, roofing sheets, elevation planks..." aria-label="Search materials" />
+          <input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search Aerocon panels, Cement boards, roofing sheets, elevation planks..." aria-label="Search materials" />
           <span className="header-search-action" aria-hidden="true"><Search size={21} /></span>
         </label>
         <div className="header-actions">
@@ -546,13 +555,13 @@ function App() {
         <section className="section catalogue-section" id="products">
           <div className="category-tabs" role="group" aria-label="Filter by category">
             {['All materials', ...categories].map((value) => (
-              <button type="button" key={value} className={category === value ? 'tab-active' : ''} onClick={() => setCategory(value)}>{value === 'All materials' ? 'All Products' : value}</button>
+              <button type="button" key={value} className={category === value ? 'tab-active' : ''} onClick={() => setCategory(value)}>{displayCategoryName(value)}</button>
             ))}
           </div>
           <div className="section-heading">
             <div>
               <span className="eyebrow">BUILDKART MATERIALS</span>
-              <h2>{category === 'All materials' ? 'All Building Materials' : category}</h2>
+              <h2>{category === 'All materials' ? 'All Building Materials' : displayCategoryName(category)}</h2>
               <p>Showing {filteredProducts.length} product{filteredProducts.length === 1 ? '' : 's'}</p>
             </div>
             <label className="sort-field"><span>Sort by:</span>
@@ -609,14 +618,14 @@ function App() {
             </button>
             <div className="section-heading">
               <div>
-                <span className="eyebrow">BISON BOARDS</span>
-                <h2>Bison Cement Bonded Particle Boards</h2>
+                <span className="eyebrow">CEMENT BOARDS</span>
+                <h2>Cement Bonded Particle Boards</h2>
                 <p>Choose a board size and grade to add it to your project.</p>
               </div>
             </div>
-            {catalogMode === 'loading' && <p className="catalogue-status" role="status">Loading Bison board options…</p>}
+            {catalogMode === 'loading' && <p className="catalogue-status" role="status">Loading cement board options…</p>}
             <div className="product-grid bison-size-grid">
-             {bisonProducts.filter((product) => product.isBisonVariant).slice(0, 4).map((product) => (
+              {bisonProducts.filter((product) => product.isBisonVariant).slice(0, 5).map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
@@ -860,7 +869,7 @@ function App() {
         <AccountDialog
           onClose={() => setAccountOpen(false)}
           onCustomerLogin={() => { setAccountOpen(false); setSignupOpen(true); }}
-        onAdminSuccess={() => { setAccountOpen(false); notify('Admin login successful.'); }}
+          onAdminSuccess={() => { setAccountOpen(false); notify('Admin login successful.'); }}
         />
       )}
       {notice && <div className="toast" role="status">{notice}</div>}

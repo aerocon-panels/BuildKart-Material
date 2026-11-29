@@ -326,6 +326,15 @@ async function route(request, env) {
     return json({ ok: true, quoteNumber, customerId, subtotal, ...t, validUntilUtc: validUntil }, 201);
   }
 
+  // ---- Admin login (username and password are Cloudflare secrets) ----
+  if (lp === "/api/admin/login" && method === "POST") {
+    const body = await readBody(request);
+    const okUser = !!env.ADMIN_USERNAME && body.username === env.ADMIN_USERNAME;
+    const okPass = !!env.ADMIN_PASSWORD && body.password === env.ADMIN_PASSWORD;
+    if (!okUser || !okPass) throw new HttpError("Wrong username or password", 401);
+    return json({ ok: true, role: "Admin" });
+  }
+
   // ---- Sync (used only by your laptop, needs the secret password) ----
   if (lp.startsWith("/api/sync/")) {
     const auth = request.headers.get("Authorization") || "";

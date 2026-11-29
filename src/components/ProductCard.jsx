@@ -3,7 +3,7 @@ import { money } from '../data.js';
 
 const FALLBACK_IMAGES = {
   'Aerocon Panels': '/product-images/aerocon-sandwich-panel.jpeg',
-  'Bison Boards': '/product-images/cement_fiber_board.png',
+  'Bison Boards': '/product-images/cement-fiber-board-main.png',
   'Roofing Sheets': '/product-images/material-3.jpg',
   'Elevation Planks': '/product-images/material-4.jpg',
 };

@@ -7,6 +7,10 @@ export const CATEGORIES = [
 
 export const BISON_BOARDS_CATEGORY_PATH = '/categories/bison-cement-bonded-particle-boards';
 
+// Max number of Bison Board products shown (parent + variants).
+// Raise this whenever you add another Bison Board product below.
+const MAX_BISON_PRODUCTS = 6;
+
 export const INITIAL_PRODUCTS = [
   {
     id: 'aerocon-sandwich-panel',
@@ -31,7 +35,7 @@ export const INITIAL_PRODUCTS = [
     coverage: 32,
     description: 'High-density cement board combining the strength of cement with the workability of wood. Termite and weather proof.',
     tone: 'stone',
-    image: '/product-images/cement_fiber_board.png',
+    image: '/product-images/cement fiber boards/cement-fiber-board-12mm.png',
     label: 'Cement Boards',
     rating: 4.9,
     reviewCount: 52,
@@ -45,7 +49,7 @@ export const INITIAL_PRODUCTS = [
     coverage: 32,
     description: 'Lightweight cement-bonded board for interior partitions, wall linings, and general-purpose building applications.',
     tone: 'stone',
-    image: '/product-images/cement_fiber_board.png',
+    image: '/product-images/cement fiber boards/cement-fiber-board-6mm.png',
   },
   {
     id: 'bison-cement-board-8mm',
@@ -56,18 +60,29 @@ export const INITIAL_PRODUCTS = [
     coverage: 32,
     description: 'Versatile cement board for durable interior walls, ceilings, and partition work in residential and commercial spaces.',
     tone: 'stone',
-    image: '/product-images/cement_fiber_board.png',
+    image: '/product-images/cement fiber boards/cement-fiber-board-8mm.png',
   },
   {
-    id: 'bison-cement-board-16mm',
-    name: 'Cement Fiber Board - 16mm',
+    id: 'bison-cement-board-10mm',
+    name: 'Cement Fiber Board - 10mm',
     category: 'Bison Boards',
-    spec: '16mm Heavy Grade • 8ft x 4ft Sheet',
+    spec: '10mm General Grade • 8ft x 4ft Sheet',
+    rate: 41,
+    coverage: 32,
+    description: 'Balanced cement-bonded board for ceilings, wall linings, and partitions where extra strength over 8mm is needed.',
+    tone: 'stone',
+    image: '/product-images/cement fiber boards/cement-fiber-board-10mm.png',
+  },
+  {
+    id: 'bison-cement-board-12mm',
+    name: 'Cement Fiber Board - 12mm',
+    category: 'Bison Boards',
+    spec: '12mm Heavy Grade • 8ft x 4ft Sheet',
     rate: 52,
     coverage: 32,
     description: 'Thicker cement-bonded board for applications that need a sturdy, durable sheet with reliable moisture resistance.',
     tone: 'stone',
-    image: '/product-images/cement_fiber_board.png',
+    image: '/product-images/cement fiber boards/cement-fiber-board-12mm.png',
   },
   {
     id: 'bison-cement-board-18mm',
@@ -78,7 +93,7 @@ export const INITIAL_PRODUCTS = [
     coverage: 32,
     description: 'Extra-thick cement-bonded board for robust partitions and building applications requiring a heavier sheet.',
     tone: 'stone',
-    image: '/product-images/cement_fiber_board.png',
+    image: '/product-images/cement fiber boards/cement-fiber-board-18mm.png',
   },
   {
     id: 'colour-coated-roofing-sheet',
@@ -134,7 +149,7 @@ export function ensureBisonBoardProducts(products) {
   const bisonProducts = uniqueProducts.filter((product) => product.category === 'Bison Boards');
 
   for (const product of INITIAL_PRODUCTS.filter((item) => item.category === 'Bison Boards')) {
-    if (bisonProducts.length >= 5) break;
+    if (bisonProducts.length >= MAX_BISON_PRODUCTS) break;
     const name = product.name.trim().toLowerCase();
     if (seenIds.has(String(product.id)) || seenNames.has(name)) continue;
 

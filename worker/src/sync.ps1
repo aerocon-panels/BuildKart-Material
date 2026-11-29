@@ -1,5 +1,5 @@
 $api = "https://buildkart-api.saas-agency2021.workers.dev"
-$token = (Get-Content "$PSScriptRoot\sync.token" -Raw).Trim()
+$token = "saas"
 $connStr = "Server=localhost;Database=BuildKartDB;Integrated Security=True;TrustServerCertificate=True"
 
 function Dto($v) {
