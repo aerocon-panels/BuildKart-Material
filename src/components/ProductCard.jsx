@@ -1,4 +1,4 @@
-import { Calculator, CreditCard, Pencil, Plus, ShoppingCart, Trash2 } from 'lucide-react';
+import { Calculator, CreditCard, Pencil, Plus, Trash2 } from 'lucide-react';
 import { money } from '../data.js';
 
 const FALLBACK_IMAGES = {
@@ -12,6 +12,7 @@ export default function ProductCard({
   product,
   onAdd,
   onPay,
+  onOrderRequest,
   onEstimate,
   onEdit,
   onDelete,
@@ -19,8 +20,6 @@ export default function ProductCard({
   openHref,
   cardTitle,
   variantActions = false,
-  payActions = false,
-  hidePay = false,
   hideCategory = false,
   sizeCard = false,
   showPricePerSqFt = false,
@@ -74,8 +73,8 @@ export default function ProductCard({
           )}
         </div>
         <p>{product.description}</p>
-        {variantActions && !payActions && <div className="product-thickness">Thickness: {product.thickness}</div>}
-        {!(variantActions && !payActions && !product.dimensions && product.thickness && product.spec?.trim().toLowerCase() === `${product.thickness} thickness`.toLowerCase()) && (
+        {variantActions && product.thickness && <div className="product-thickness">Thickness: {product.thickness}</div>}
+        {!(variantActions && !product.dimensions && product.thickness && product.spec?.trim().toLowerCase() === `${product.thickness} thickness`.toLowerCase()) && (
           <div className="product-spec">
             {sizeCard ? (
               <>
@@ -85,9 +84,7 @@ export default function ProductCard({
                 {' · '}{product.coverage} sq ft / piece
               </>
             ) : product.dimensions
-              ? payActions
-                ? `${product.thickness} Thickness · ${product.dimensions.replace(' × ', ' x ')} · ${product.coverage} sq ft / piece`
-                : `Dimensions: ${product.dimensions} · Area: ${product.coverage} SFT`
+              ? `Dimensions: ${product.dimensions} · Area: ${product.coverage} SFT`
               : `${product.spec}${priceAvailable && product.coverage ? ` · ${product.coverage} sq ft / piece` : ''}`}
           </div>
         )}
@@ -98,48 +95,28 @@ export default function ProductCard({
                 ? showPricePerSqFt
                   ? (
                     <>
-                      <small>Price per sq. ft.</small>
+                      <small>Standard Rate</small>
                       {money(product.rate)}<span>/sq ft</span>
                       <small className="aerocon-piece-price">Per piece: {money(product.rate * product.coverage)}</small>
                     </>
                   )
-                  : <><small>Price per piece</small>{money(product.rate * product.coverage)}</>
+                  : <><small>Standard Rate</small>{money(product.rate * product.coverage)}</>
                 : <><small>Standard Rate</small>{money(product.rate)}<span>/sq ft</span></>
-              : <><small>Price</small><span className="price-unavailable">Price on Request</span></>}
+              : <><small>Standard Rate</small><span className="price-unavailable">Price on Request</span></>}
           </div>
           <div className="product-actions">
-            {variantActions ? (
-              <>
-                {payActions && (
-                  <button type="button" className="button button-pay button-small" onClick={() => onPay(product)}>
-                    <CreditCard size={14} /> Pay
-                  </button>
-                )}
-                <button type="button" className="button button-soft button-small" onClick={() => onAdd(product)}>
-                  {payActions ? <Plus size={16} /> : <ShoppingCart size={14} />}
-                  {payActions ? 'Add' : 'Add to Cart'}
-                </button>
-                {!payActions && (
-                  <button type="button" className="button button-pay button-small" onClick={() => onPay(product)}>
-                    <CreditCard size={14} /> Buy Now
-                  </button>
-                )}
-              </>
-            ) : (
-              <>
-                {!hidePay && (
-                  <button type="button" className="button button-pay button-small" onClick={() => onPay(product)}>
-                    <CreditCard size={14} /> Pay
-                  </button>
-                )}
-                <button type="button" className="button button-soft button-small" onClick={() => onAdd(product)}>
-                  <Plus size={16} /> Add
-                </button>
-              </>
-            )}
+            <button type="button" className="button button-soft button-small" onClick={() => onAdd(product)}>
+              <Plus size={16} /> Add
+            </button>
+            <button type="button" className="button button-pay button-small" onClick={() => onPay(product)}>
+              <CreditCard size={14} /> Pay
+            </button>
+            <button type="button" className="button button-primary button-small" onClick={() => onOrderRequest(product)}>
+              Order
+            </button>
           </div>
         </div>
-        {(!variantActions || payActions) && onEstimate && <button type="button" className="product-estimate" onClick={() => onEstimate(product)}>
+        {(!variantActions || product.coverage) && onEstimate && <button type="button" className="product-estimate" onClick={() => onEstimate(product)}>
           <Calculator size={15} /> Calculate by Room Size (Sq Ft)
         </button>}
       </div>

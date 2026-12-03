@@ -10,6 +10,9 @@ import ProductForm from './components/ProductForm.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
 import SignupDialog from './components/SignupDialog.jsx';
 import AccountDialog from './components/AccountDialog.jsx';
+import OrderRequestPage from './components/OrderRequestPage.jsx';
+import TrackOrdersPage from './components/TrackOrdersPage.jsx';
+import AdminDashboard from './components/AdminDashboard.jsx';
 import {
   AEROCON_VARIANTS,
   AEROCON_CATEGORY_PATH,
@@ -30,7 +33,8 @@ import {
   restoreAeroconDefaultRate,
   writeStorage,
 } from './data.js';
-import { loadCatalog, loadProductImages, signUpCustomer } from './api.js';
+import { createOrderRequest, loadCatalog, loadProductImages, signUpCustomer } from './apiClient.js';
+import { orderProductDetails, orderProductSlug } from './orderProducts.js';
 
 const CUSTOMER_DEFAULTS = { name: '', phone: '', project: '', address: '', pin: '' };
 
@@ -75,7 +79,9 @@ function App() {
   });
   const [notice, setNotice] = useState('');
   const [signedUp, setSignedUp] = useState(() => readStorage('bk_signup', null));
+  const [admin, setAdmin] = useState(() => readStorage('bk_admin', null));
   const [signupOpen, setSignupOpen] = useState(false);
+  const [signupReturnPath, setSignupReturnPath] = useState('/cart');
   const [accountOpen, setAccountOpen] = useState(false);
   const [selectedId, setSelectedId] = useState(INITIAL_PRODUCTS[0].id);
   const [length, setLength] = useState('20');
@@ -114,6 +120,18 @@ function App() {
   const selectedAeroconSizeVariant = aeroconRoute?.type === 'size-detail'
     ? allAeroconSizeVariants.find((variant) => variant.sku === aeroconRoute.sku)
     : null;
+  const orderableProducts = useMemo(
+    () => [...products, ...aeroconVariants, ...allAeroconSizeVariants],
+    [products, aeroconVariants, allAeroconSizeVariants],
+  );
+  const orderProductSlugFromPath = currentPath === '/cement-board/order'
+    ? 'cement-board-12mm'
+    : currentPath.match(/^\/order\/([^/]+)$/)?.[1];
+  const selectedOrderProduct = orderableProducts.find((product) => orderProductSlug(product) === orderProductSlugFromPath)
+    || (currentPath === '/cement-board/order' ? bisonProducts.find((product) => product.category === 'Bison Boards') : null);
+  const selectedOrderProductDetails = selectedOrderProduct
+    ? orderProductDetails(selectedOrderProduct, {}, orderableProducts)
+    : null;
 
   useEffect(() => {
     function handlePopState() {
@@ -123,6 +141,20 @@ function App() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    if ((currentPath === '/cement-board/order' || /^\/order\/[^/]+$/.test(currentPath)) && !signedUp?.accessToken) {
+      setSignupReturnPath(currentPath);
+      setSignupOpen(true);
+    }
+    if (currentPath === '/track-order' && !signedUp?.accessToken) {
+      setSignupReturnPath('/track-order');
+      setSignupOpen(true);
+    }
+    if (currentPath === '/admin' && !admin?.accessToken) {
+      setAccountOpen(true);
+    }
+  }, [currentPath, signedUp?.accessToken, admin?.accessToken]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -261,6 +293,9 @@ function App() {
 
   const isCartRoute = currentPath === '/cart';
   const isCheckoutRoute = currentPath === '/checkout';
+  const isOrderRequestRoute = currentPath === '/cement-board/order' || /^\/order\/[^/]+$/.test(currentPath);
+  const isTrackOrdersRoute = currentPath === '/track-order';
+  const isAdminRoute = currentPath === '/admin';
   const hasPriceOnRequest = cart.some(({ product }) => product.priceAvailable === false);
   const subtotal = cart.reduce((sum, item) => (
     item.product.priceAvailable === false
@@ -299,7 +334,8 @@ function App() {
   }
 
   function openCart() {
-    if (!signedUp) {
+    if (!signedUp?.accessToken) {
+      setSignupReturnPath('/cart');
       setSignupOpen(true);
       return;
     }
@@ -308,11 +344,49 @@ function App() {
 
   async function handleSignup(details) {
     const saved = await signUpCustomer(details);
-    writeStorage('bk_signup', saved);
-    setSignedUp(saved);
-    setCustomer((current) => ({ ...current, name: saved.name, phone: saved.phone }));
+    const account = { ...details, ...saved, address: saved.address || details.address || '' };
+    writeStorage('bk_signup', account);
+    setSignedUp(account);
+    setCustomer((current) => ({
+      ...current,
+      name: account.name,
+      phone: account.phone,
+      address: account.address,
+    }));
     setSignupOpen(false);
-    navigate('/cart');
+    navigate(signupReturnPath);
+  }
+
+  function requireCustomer(path) {
+    if (signedUp?.accessToken) {
+      navigate(path);
+      return;
+    }
+    setSignupReturnPath(path);
+    setSignupOpen(true);
+  }
+
+  function requestProductOrder(product) {
+    requireCustomer(`/order/${orderProductSlug(product)}`);
+  }
+
+  function requestProductOrderWithQuantity(product, quantity) {
+    const path = `/order/${orderProductSlug(product)}${Number(quantity) > 0 ? `?quantity=${Math.floor(Number(quantity))}` : ''}`;
+    requireCustomer(path);
+  }
+
+  function handleAdminSuccess(adminSession) {
+    writeStorage('bk_admin', adminSession);
+    setAdmin(adminSession);
+    setAccountOpen(false);
+    navigate('/admin');
+  }
+
+  function handleAdminLogout() {
+    writeStorage('bk_admin', null);
+    setAdmin(null);
+    navigate('/');
+    notify('Admin logged out.');
   }
 
   function updateCartQuantity(productId, delta) {
@@ -426,22 +500,17 @@ function App() {
     setFormOpen(true);
   }
 
-  function payForProduct(product) {
-    addToCart(product);
-    if (product.priceAvailable === false || hasPriceOnRequest) {
+  function openCartPayment() {
+    if (hasPriceOnRequest) {
       notify('Price on Request items must be confirmed by the store before payment.');
       return;
     }
     setPaymentOpen(true);
   }
 
-  function buyNowProduct(product) {
+  function payForProduct(product) {
     addToCart(product);
-    navigate('/checkout');
-  }
-
-  function openCartPayment() {
-    if (hasPriceOnRequest) {
+    if (product.priceAvailable === false || hasPriceOnRequest) {
       notify('Price on Request items must be confirmed by the store before payment.');
       return;
     }
@@ -497,9 +566,9 @@ function App() {
           <span className="header-search-action" aria-hidden="true"><Search size={21} /></span>
         </label>
         <div className="header-actions">
-          <a className="header-action" href="#cart" aria-label="Track Order">
+          <button type="button" className="header-action" aria-label="Track Order" onClick={() => requireCustomer('/track-order')}>
             <span className="header-action-icon" aria-hidden="true">🚚</span><span>Track Order</span>
-          </a>
+          </button>
           <a className="header-action" aria-label="Help" href="/help.html">
             <span className="header-action-icon" aria-hidden="true">🎧</span><span>Help</span>
           </a>
@@ -525,6 +594,35 @@ function App() {
           />
         )}
 
+        {isOrderRequestRoute && signedUp?.accessToken && selectedOrderProduct && selectedOrderProductDetails && (
+          <OrderRequestPage
+            customer={signedUp || CUSTOMER_DEFAULTS}
+            key={currentPath}
+            productDetails={selectedOrderProductDetails}
+            initialQuantity={new URLSearchParams(window.location.search).get('quantity')}
+            onCustomer={(field, value) => {
+              const account = { ...(signedUp || {}), [field]: value };
+              setSignedUp(account);
+              writeStorage('bk_signup', account);
+              setCustomer((current) => ({ ...current, [field]: value }));
+            }}
+            onSubmit={createOrderRequest}
+            onBack={() => navigate(selectedOrderProduct.category === 'Aerocon Panels'
+              ? AEROCON_CATEGORY_PATH
+              : selectedOrderProduct.category === 'Bison Boards'
+                ? BISON_BOARDS_CATEGORY_PATH
+                : '/#products')}
+          />
+        )}
+
+        {isTrackOrdersRoute && signedUp?.accessToken && (
+          <TrackOrdersPage onBack={() => navigate('/')} />
+        )}
+
+        {isAdminRoute && admin?.accessToken && (
+          <AdminDashboard onLogout={handleAdminLogout} />
+        )}
+
         {isCheckoutRoute && (
           <section className="section checkout-heading">
             <button type="button" className="button button-outline" onClick={() => navigate('/#products')}>
@@ -536,7 +634,7 @@ function App() {
           </section>
         )}
 
-        {!aeroconRoute && !isBisonCategoryRoute && !isCheckoutRoute && !isCartRoute && <>
+        {!aeroconRoute && !isBisonCategoryRoute && !isCheckoutRoute && !isCartRoute && !isOrderRequestRoute && !isTrackOrdersRoute && !isAdminRoute && <>
         <section className="hero">
           <div className="hero-inner">
             <div className="hero-main">
@@ -546,7 +644,7 @@ function App() {
                   <span>Heavy Building &amp;</span>{' '}
                   <span className="hero-title-highlight">Architectural Panels</span>
                 </h1>
-                <p>Order Aerocon panels, Bison boards, roofing sheets, and elevation planks with project bill generation &amp; instant UPI token advance.</p>
+                <p>Order Aerocon panels, Bison boards, roofing sheets, and elevation planks with project bill generation and easy order requests.</p>
               </div>
             </div>
           </div>
@@ -592,7 +690,7 @@ function App() {
                     product={product}
                     onAdd={addToCart}
                     onPay={payForProduct}
-                    hidePay
+                    onOrderRequest={requestProductOrder}
                     onEstimate={estimateProduct}
                     onEdit={catalogMode === 'local' ? openProductForm : undefined}
                     onDelete={catalogMode === 'local' ? deleteProduct : undefined}
@@ -620,7 +718,7 @@ function App() {
               <div>
                 <span className="eyebrow">CEMENT BOARDS</span>
                 <h2>Cement Bonded Particle Boards</h2>
-                <p>Choose a board size and grade to add it to your project.</p>
+                <p>Select the board thickness and size for your order request.</p>
               </div>
             </div>
             {catalogMode === 'loading' && <p className="catalogue-status" role="status">Loading cement board options…</p>}
@@ -631,6 +729,7 @@ function App() {
                   product={product}
                   onAdd={addToCart}
                   onPay={payForProduct}
+                  onOrderRequest={requestProductOrder}
                   onEstimate={estimateProduct}
                   onEdit={catalogMode === 'local' ? openProductForm : undefined}
                   onDelete={catalogMode === 'local' ? deleteProduct : undefined}
@@ -660,10 +759,10 @@ function App() {
                   product={variant}
                   onAdd={addToCart}
                   onPay={payForProduct}
+                  onOrderRequest={requestProductOrder}
                   onOpen={() => navigate(variant.path)}
                   openHref={variant.path}
                   variantActions
-                  payActions
                   hideCategory={variant.thickness === '75mm' || variant.thickness === '50mm'}
                   sizeCard={variant.thickness === '75mm' || variant.thickness === '50mm'}
                   showPricePerSqFt
@@ -672,7 +771,7 @@ function App() {
             </div>
             {aeroconVariants.some((variant) => !variant.priceAvailable) && (
               <p className="catalogue-footnote" role="status">
-                Add Price on Request items to your cart; online payment stays unavailable until the store confirms their prices.
+                Prices and availability are confirmed by the store after your request.
               </p>
             )}
             <ProductImageAdmin
@@ -698,7 +797,7 @@ function App() {
               <div>
                 <span className="eyebrow">AEROCON PANELS · {aeroconSizeListThickness.toUpperCase()}</span>
                 <h2>Aerocon Sandwich Partition Panel – {aeroconSizeListThickness}</h2>
-                <p>Select a panel size to add it to your cart or continue directly to checkout.</p>
+                <p>Select a panel size and submit a no-payment order request.</p>
               </div>
             </div>
             <div className="product-grid aerocon-size-grid">
@@ -708,11 +807,11 @@ function App() {
                   product={variant}
                   onAdd={addToCart}
                   onPay={payForProduct}
+                  onOrderRequest={requestProductOrder}
                   onEstimate={estimateProduct}
                   onOpen={() => navigate(variant.path)}
                   openHref={variant.path}
                   variantActions
-                  payActions
                   hideCategory
                   sizeCard
                 />
@@ -744,26 +843,31 @@ function App() {
                 <h1>Aerocon Sandwich Partition Panel – {selectedAeroconSizeVariant.thickness}</h1>
                 <p>{selectedAeroconSizeVariant.description}</p>
                 <p className="aerocon-detail-thickness">Thickness: {selectedAeroconSizeVariant.thickness}</p>
-                <div className="aerocon-detail-price">
-                  <small>Price per piece</small>
-                  <strong>{money(selectedAeroconSizeVariant.rate * selectedAeroconSizeVariant.coverage)}</strong>
-                  <span>{selectedAeroconSizeVariant.dimensions} · {selectedAeroconSizeVariant.coverage} SFT</span>
-                </div>
-                <div className="aerocon-detail-actions">
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    onClick={() => addToCart(selectedAeroconSizeVariant)}
-                  >
-                    <ShoppingCart size={16} /> Add to Cart
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-pay"
-                    onClick={() => buyNowProduct(selectedAeroconSizeVariant)}
-                  >
-                    <CreditCard size={16} /> Buy Now
-                  </button>
+                <div className="aerocon-detail-purchase">
+                  <div className="aerocon-detail-price">
+                    <small>Price per piece</small>
+                    <strong>{money(selectedAeroconSizeVariant.rate * selectedAeroconSizeVariant.coverage)}</strong>
+                    <span>{selectedAeroconSizeVariant.dimensions} · {selectedAeroconSizeVariant.coverage} SFT</span>
+                  </div>
+                  <div className="aerocon-detail-actions">
+                    <button
+                      type="button"
+                      className="button button-soft"
+                      onClick={() => addToCart(selectedAeroconSizeVariant)}
+                    >
+                      <ShoppingCart size={16} /> Add to Cart
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-pay"
+                      onClick={() => payForProduct(selectedAeroconSizeVariant)}
+                    >
+                      <CreditCard size={14} /> Pay
+                    </button>
+                    <button type="button" className="button button-primary" onClick={() => requestProductOrder(selectedAeroconSizeVariant)}>
+                      Order
+                    </button>
+                  </div>
                 </div>
               </div>
             </article>
@@ -789,41 +893,46 @@ function App() {
                 <h1>{selectedAeroconVariant.name}</h1>
                 <p className="aerocon-detail-thickness">Thickness: {selectedAeroconVariant.thickness}</p>
                 <p>{selectedAeroconVariant.description}</p>
-                {selectedAeroconVariant.priceAvailable ? (
-                  <div className="aerocon-detail-price">
-                    <small>Price per piece</small>
-                    <strong>{money(selectedAeroconVariant.rate * selectedAeroconVariant.coverage)}</strong>
-                    <span>{selectedAeroconVariant.spec}</span>
+                <div className="aerocon-detail-purchase">
+                  {selectedAeroconVariant.priceAvailable ? (
+                    <div className="aerocon-detail-price">
+                      <small>Price per piece</small>
+                      <strong>{money(selectedAeroconVariant.rate * selectedAeroconVariant.coverage)}</strong>
+                      <span>{selectedAeroconVariant.spec}</span>
+                    </div>
+                  ) : (
+                    <div className="aerocon-detail-price">
+                      <small>Price</small>
+                      <strong className="price-unavailable">Price on Request</strong>
+                      <span>Current price is not present in the product catalogue.</span>
+                    </div>
+                  )}
+                  <div className="aerocon-detail-actions">
+                    <button
+                      type="button"
+                      className="button button-soft"
+                      onClick={() => addToCart(selectedAeroconVariant)}
+                    >
+                      <ShoppingCart size={16} /> Add to Cart
+                    </button>
+                    <button
+                      type="button"
+                      className="button button-pay"
+                      onClick={() => payForProduct(selectedAeroconVariant)}
+                    >
+                      <CreditCard size={14} /> Pay
+                    </button>
+                    <button type="button" className="button button-primary" onClick={() => requestProductOrder(selectedAeroconVariant)}>
+                      Order
+                    </button>
                   </div>
-                ) : (
-                  <div className="aerocon-detail-price">
-                    <small>Price</small>
-                    <strong className="price-unavailable">Price on Request</strong>
-                    <span>Current price is not present in the product catalogue.</span>
-                  </div>
-                )}
-                <div className="aerocon-detail-actions">
-                  <button
-                    type="button"
-                    className="button button-primary"
-                    onClick={() => addToCart(selectedAeroconVariant)}
-                  >
-                    <ShoppingCart size={16} /> Add to Cart
-                  </button>
-                  <button
-                    type="button"
-                    className="button button-pay"
-                    onClick={() => buyNowProduct(selectedAeroconVariant)}
-                  >
-                    <CreditCard size={16} /> Buy Now
-                  </button>
                 </div>
               </div>
             </article>
           </section>
         )}
 
-        {isCheckoutRoute ? cartPanel : !isCartRoute && <>
+        {isCheckoutRoute ? cartPanel : !isCartRoute && !isOrderRequestRoute && !isTrackOrdersRoute && !isAdminRoute && !isCheckoutRoute && <>
         <Estimator
           products={estimatorProducts}
           selectedId={selectedId}
@@ -864,12 +973,21 @@ function App() {
           canCheckout={catalogMode === 'api'}
         />
       )}
-      {signupOpen && <SignupDialog onSubmit={handleSignup} onClose={() => setSignupOpen(false)} />}
+      {signupOpen && (
+        <SignupDialog
+          initialDetails={signedUp}
+          onSubmit={handleSignup}
+          onClose={() => setSignupOpen(false)}
+        />
+      )}
       {accountOpen && (
         <AccountDialog
           onClose={() => setAccountOpen(false)}
-          onCustomerLogin={() => { setAccountOpen(false); setSignupOpen(true); }}
-          onAdminSuccess={() => { setAccountOpen(false); notify('Admin login successful.'); }}
+          onCustomerLogin={() => {
+            setAccountOpen(false);
+            requireCustomer(isOrderRequestRoute || isTrackOrdersRoute ? currentPath : '/cart');
+          }}
+          onAdminSuccess={handleAdminSuccess}
         />
       )}
       {notice && <div className="toast" role="status">{notice}</div>}

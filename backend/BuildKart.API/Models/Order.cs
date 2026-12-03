@@ -13,7 +13,16 @@ public sealed class Order
     public int CustomerId { get; set; }
 
     [Required, StringLength(30)]
-    public string Status { get; set; } = "Pending";
+    public string Status { get; set; } = "New Request";
+
+    [Required, StringLength(20)]
+    public string PaymentStatus { get; set; } = "Not Paid";
+
+    [StringLength(10)]
+    public string? Thickness { get; set; }
+
+    [StringLength(30)]
+    public string? Size { get; set; }
 
     public decimal Subtotal { get; set; }
     public decimal TaxRate { get; set; }

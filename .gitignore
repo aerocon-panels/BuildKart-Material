@@ -3,6 +3,8 @@ dist/
 .env
 .env.*
 !.env.example
+worker/.dev.vars
+worker/.wrangler/
 .DS_Store
 **/bin/
 **/obj/

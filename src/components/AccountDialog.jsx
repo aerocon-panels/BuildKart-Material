@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { adminLogin as loginAdmin } from '../apiClient.js';
 
 const overlay = { position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.55)', zIndex: 1000,
   display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 };
@@ -22,14 +23,9 @@ export default function AccountDialog({ onCustomerLogin, onAdminSuccess, onClose
     setBusy(true);
     setError('');
     try {
-      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/admin/login`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password }),
-      });
-      const data = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(data.error || 'Login failed');
-      onAdminSuccess();
+      const session = await loginAdmin({ username, password });
+      if (session.role !== 'Admin') throw new Error('This account does not have the Admin role.');
+      onAdminSuccess(session);
     } catch (e) {
       setError(e.message);
     } finally {

@@ -107,6 +107,18 @@
 			"isBackground": false,
 			"problemMatcher": [],
 			"group": "build"
+		},
+		{
+			"label": "Dry-run Worker bundle",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/c",
+				"cd /d worker && npx wrangler deploy --dry-run"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
 		}
 	]
 }

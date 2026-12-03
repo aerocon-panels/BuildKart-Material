@@ -44,7 +44,10 @@ CREATE TABLE dbo.Orders
     Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_Orders PRIMARY KEY,
     OrderNumber nvarchar(20) NOT NULL,
     CustomerId int NOT NULL,
-    Status nvarchar(30) NOT NULL CONSTRAINT DF_Orders_Status DEFAULT (N'Pending'),
+    Status nvarchar(30) NOT NULL CONSTRAINT DF_Orders_Status DEFAULT (N'New Request'),
+    PaymentStatus nvarchar(20) NOT NULL CONSTRAINT DF_Orders_PaymentStatus DEFAULT (N'Not Paid'),
+    Thickness nvarchar(10) NULL,
+    Size nvarchar(30) NULL,
     Subtotal decimal(18,2) NOT NULL,
     TaxRate decimal(5,4) NOT NULL,
     TaxAmount decimal(18,2) NOT NULL,
@@ -53,6 +56,7 @@ CREATE TABLE dbo.Orders
     CreatedAtUtc datetimeoffset(0) NOT NULL CONSTRAINT DF_Orders_CreatedAtUtc DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT UQ_Orders_OrderNumber UNIQUE (OrderNumber),
     CONSTRAINT CK_Orders_TaxRate_Range CHECK (TaxRate >= 0 AND TaxRate <= 1),
+    CONSTRAINT CK_Orders_PaymentStatus CHECK (PaymentStatus IN (N'Not Paid', N'Paid')),
     CONSTRAINT CK_Orders_Amounts_Nonnegative CHECK (Subtotal >= 0 AND TaxAmount >= 0 AND Total >= 0),
     CONSTRAINT FK_Orders_Customers FOREIGN KEY (CustomerId) REFERENCES dbo.Customers (Id)
 );

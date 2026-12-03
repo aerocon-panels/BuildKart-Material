@@ -1,8 +1,9 @@
 import { useState } from 'react';
 
-export default function SignupDialog({ onSubmit, onClose }) {
-  const [name, setName] = useState('');
-  const [phone, setPhone] = useState('');
+export default function SignupDialog({ initialDetails, onSubmit, onClose }) {
+  const [name, setName] = useState(initialDetails?.name || '');
+  const [phone, setPhone] = useState(initialDetails?.phone || '');
+  const [address, setAddress] = useState(initialDetails?.address || '');
   const [error, setError] = useState('');
   const [saving, setSaving] = useState(false);
 
@@ -13,9 +14,9 @@ export default function SignupDialog({ onSubmit, onClose }) {
     setSaving(true);
     setError('');
     try {
-      await onSubmit({ name: name.trim(), phone });
-    } catch {
-      setError('Could not sign up. Please try again.');
+      await onSubmit({ name: name.trim(), phone, address: address.trim() });
+    } catch (submitError) {
+      setError(submitError.message || 'Could not sign in. Please try again.');
       setSaving(false);
     }
   }
@@ -23,8 +24,8 @@ export default function SignupDialog({ onSubmit, onClose }) {
   return (
     <div className="signup-backdrop" role="dialog" aria-modal="true">
       <form className="signup-box" onSubmit={handleSubmit}>
-        <h3>Sign up to view your cart</h3>
-        <input placeholder="Full name" value={name} onChange={(e) => setName(e.target.value)} />
+        <h3>Customer account</h3>
+        <input placeholder="Full name" value={name} maxLength={150} onChange={(e) => setName(e.target.value)} />
         <input
           placeholder="Phone number (10 digits)"
           inputMode="numeric"
@@ -32,9 +33,15 @@ export default function SignupDialog({ onSubmit, onClose }) {
           value={phone}
           onChange={(e) => setPhone(e.target.value.replace(/\D/g, ''))}
         />
+        <input
+          placeholder="Location / site address (optional)"
+          value={address}
+          maxLength={300}
+          onChange={(e) => setAddress(e.target.value)}
+        />
         {error && <p className="signup-error">{error}</p>}
         <button type="submit" className="button button-primary" disabled={saving}>
-          {saving ? 'Saving…' : 'Sign up & view cart'}
+          {saving ? 'Signing in…' : 'Continue as Customer'}
         </button>
         <button type="button" className="button button-outline" onClick={onClose}>Cancel</button>
       </form>

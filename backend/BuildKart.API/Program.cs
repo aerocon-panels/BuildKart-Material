@@ -24,6 +24,7 @@ var configuredSigningKey = !string.IsNullOrWhiteSpace(signingKey);
 if (!configuredSigningKey)
 {
     signingKey = Convert.ToBase64String(RandomNumberGenerator.GetBytes(64));
+    builder.Configuration["Authentication:Jwt:SigningKey"] = signingKey;
 }
 
 var signingKeyBytes = Encoding.UTF8.GetBytes(signingKey!);
@@ -61,6 +62,8 @@ builder.Services.AddAuthorization(options =>
         policy.RequireRole(AuthorizationPolicies.AdminRole, AuthorizationPolicies.SalesRole));
     options.AddPolicy(AuthorizationPolicies.AdminOnly, policy =>
         policy.RequireRole(AuthorizationPolicies.AdminRole));
+    options.AddPolicy(AuthorizationPolicies.CustomerOnly, policy =>
+        policy.RequireRole(AuthorizationPolicies.CustomerRole));
 });
 
 var allowedOrigins = builder.Configuration
@@ -87,6 +90,10 @@ if (!decimal.TryParse(taxRateSetting, NumberStyles.Number, CultureInfo.Invariant
 
 builder.Services.AddSingleton(new SalesTaxPolicy(taxRate));
 builder.Services.AddScoped<OrderService>();
+builder.Services.AddSingleton<JwtTokenService>();
+builder.Services.AddScoped<Microsoft.AspNetCore.Identity.IPasswordHasher<BuildKart.API.Models.AdminUser>,
+    Microsoft.AspNetCore.Identity.PasswordHasher<BuildKart.API.Models.AdminUser>>();
+builder.Services.AddHttpClient<WhatsAppNotificationService>();
 builder.Services.AddHostedService<ProductImageWatcherService>();
 builder.Services.AddProblemDetails();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
