@@ -32,6 +32,8 @@ public sealed class Order
     [StringLength(1000)]
     public string? Notes { get; set; }
 
+    public bool WhatsAppOptIn { get; set; }
+
     public DateTimeOffset CreatedAtUtc { get; set; } = DateTimeOffset.UtcNow;
     public Customer Customer { get; set; } = null!;
     public ICollection<OrderItem> Items { get; set; } = new List<OrderItem>();

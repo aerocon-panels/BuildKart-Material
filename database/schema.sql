@@ -53,6 +53,7 @@ CREATE TABLE dbo.Orders
     TaxAmount decimal(18,2) NOT NULL,
     Total decimal(18,2) NOT NULL,
     Notes nvarchar(1000) NULL,
+    WhatsAppOptIn bit NOT NULL CONSTRAINT DF_Orders_WhatsAppOptIn DEFAULT (0),
     CreatedAtUtc datetimeoffset(0) NOT NULL CONSTRAINT DF_Orders_CreatedAtUtc DEFAULT (SYSUTCDATETIME()),
     CONSTRAINT UQ_Orders_OrderNumber UNIQUE (OrderNumber),
     CONSTRAINT CK_Orders_TaxRate_Range CHECK (TaxRate >= 0 AND TaxRate <= 1),
@@ -62,6 +63,26 @@ CREATE TABLE dbo.Orders
 );
 CREATE INDEX IX_Orders_CustomerId ON dbo.Orders (CustomerId);
 CREATE INDEX IX_Orders_CreatedAtUtc ON dbo.Orders (CreatedAtUtc);
+
+CREATE TABLE dbo.WhatsAppNotificationLogs
+(
+    Id int IDENTITY(1,1) NOT NULL CONSTRAINT PK_WhatsAppNotificationLogs PRIMARY KEY,
+    OrderId int NOT NULL,
+    Recipient nvarchar(20) NOT NULL,
+    NotificationType nvarchar(20) NOT NULL,
+    Status nvarchar(20) NOT NULL,
+    AttemptCount int NOT NULL CONSTRAINT DF_WhatsAppNotificationLogs_AttemptCount DEFAULT (1),
+    ProviderMessageId nvarchar(150) NULL,
+    LastError nvarchar(500) NULL,
+    CreatedAtUtc datetimeoffset(0) NOT NULL CONSTRAINT DF_WhatsAppNotificationLogs_CreatedAtUtc DEFAULT (SYSUTCDATETIME()),
+    UpdatedAtUtc datetimeoffset(0) NOT NULL CONSTRAINT DF_WhatsAppNotificationLogs_UpdatedAtUtc DEFAULT (SYSUTCDATETIME()),
+    CONSTRAINT UQ_WhatsAppNotificationLogs_Order_Recipient_Type
+        UNIQUE (OrderId, Recipient, NotificationType),
+    CONSTRAINT FK_WhatsAppNotificationLogs_Orders
+        FOREIGN KEY (OrderId) REFERENCES dbo.Orders (Id) ON DELETE CASCADE
+);
+CREATE INDEX IX_WhatsAppNotificationLogs_Status
+    ON dbo.WhatsAppNotificationLogs (Status, UpdatedAtUtc);
 
 CREATE TABLE dbo.OrderItems
 (

@@ -15,7 +15,8 @@ namespace BuildKart.API.Controllers;
 public sealed class PaymentsController(
     BuildKartDbContext dbContext,
     IConfiguration configuration,
-    OrderService orderService) : ControllerBase
+    OrderService orderService,
+    WhatsAppNotificationService whatsapp) : ControllerBase
 {
     [HttpPost("checkout")]
     public async Task<ActionResult<PaymentOrderDto>> CreateCheckoutOrder(
@@ -30,6 +31,8 @@ public sealed class PaymentsController(
                 title: "Checkout order could not be created.",
                 detail: result.Error);
         }
+
+        await whatsapp.SendOrderCreatedNotificationsAsync(result.Order, CancellationToken.None);
 
         return CreatedAtAction(
             nameof(GetOrder),

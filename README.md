@@ -49,9 +49,56 @@ Admin dashboard access requires an active `AdminUsers` database record with role
 
 Run `database\schema.sql` for a new SQL Server database. For a database created from the previous schema, run `database\order-requests-upgrade.sql` once before starting the updated .NET API. For the Cloudflare Worker, apply `worker\order-requests-upgrade.sql` once to its D1 database (for example with `npx wrangler d1 execute YOUR_D1_DATABASE_NAME --remote --file worker\order-requests-upgrade.sql`). The first request against an empty orders table receives `BK-1001`; the numeric suffix follows the database's order identity. Order statuses are New Request, Contacted, Confirmed, Completed, and Cancelled. Payment status starts as Not Paid and can be changed to Paid by an admin.
 
-To send WhatsApp Business Cloud API notifications, configure `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `ADMIN_WHATSAPP_NUMBER` in the API process environment or secret store (for a Worker deployment, use `wrangler secret put` for secret values). `WHATSAPP_API_VERSION` optionally selects the Graph API version and defaults to `v22.0`. Incomplete WhatsApp configuration or a failed notification is logged; it does not roll back an order that was saved.
+### WhatsApp Cloud API order notifications
 
-For Worker deployments, set `JWT_SECRET`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` with Wrangler secrets, and set the WhatsApp token and admin recipient the same way. Point `VITE_API_BASE_URL` at the Worker API URL ending in `/api`; local .NET development uses `http://localhost:5000/api`.
+The backend sends order notifications only after the order is committed. A notification/API failure is logged and does not change the saved order or its payment status. Admin notifications can go to multiple numbers; a customer confirmation is sent only when the customer explicitly checks the WhatsApp consent box during order request or checkout.
+
+Configure these values on the server that actually receives order requests. The Phone Number ID and access token are required; the WhatsApp Business Account ID is not used by the messages endpoint.
+
+| Setting | Purpose |
+| --- | --- |
+| `WHATSAPP_TOKEN` | Meta WhatsApp Business Cloud API access token (secret). |
+| `WHATSAPP_PHONE_NUMBER_ID` | Meta phone number ID associated with the sending WhatsApp Business number. |
+| `WHATSAPP_ADMIN_NUMBERS` | One or more admin recipient numbers in international format, separated by commas or semicolons. |
+| `WHATSAPP_ADMIN_TEMPLATE_NAME` | Name of the Meta-approved admin order template. |
+| `WHATSAPP_CUSTOMER_TEMPLATE_NAME` | Name of the Meta-approved customer confirmation template. |
+| `WHATSAPP_TEMPLATE_LANGUAGE` | Approved template language code; defaults to `en_US`. |
+| `WHATSAPP_DEFAULT_COUNTRY_CODE` | Country calling code used only to normalize an opted-in customer number stored as a 10-digit local number. |
+| `WHATSAPP_API_VERSION` | Optional Graph API version; defaults to `v22.0`. |
+
+Both templates must be created and approved in WhatsApp Manager before sending. Use positional body placeholders in this order:
+
+- Admin template: order number, customer name, customer phone, product summary (includes quantities and order-request thickness/size where applicable), total amount, delivery address, order date/time.
+- Customer template: customer name, order number, product summary, total amount, delivery address, order date/time.
+
+Example approved-template bodies:
+
+```text
+Admin: New BuildKart order {{1}}. Customer: {{2}} ({{3}}). Products: {{4}}. Total: {{5}}. Delivery: {{6}}. Order date: {{7}}.
+Customer: Hello {{1}}, we received BuildKart order {{2}}. Products: {{3}}. Total: {{4}}. Delivery: {{5}}. Order date: {{6}}.
+```
+
+Use the template language configured above. For customer messages, the customer must have opted in; do not send a customer template without that consent. Configure the admin's test recipient as a verified recipient in Meta's test environment. Delivery to customers or other unverified numbers may be unavailable until the app and WhatsApp Business account are approved for production.
+
+For ASP.NET Core, set secrets in .NET User Secrets locally or in the deployed API's secret manager/environment. Example local commands (replace placeholders locally; never commit actual values):
+
+```bash
+dotnet user-secrets set "WHATSAPP_TOKEN" "<Meta access token>" --project backend\BuildKart.API
+dotnet user-secrets set "WHATSAPP_PHONE_NUMBER_ID" "<Meta phone number ID>" --project backend\BuildKart.API
+dotnet user-secrets set "WHATSAPP_ADMIN_NUMBERS" "<first admin number>" --project backend\BuildKart.API
+dotnet user-secrets set "WHATSAPP_ADMIN_TEMPLATE_NAME" "<approved admin template name>" --project backend\BuildKart.API
+dotnet user-secrets set "WHATSAPP_CUSTOMER_TEMPLATE_NAME" "<approved customer template name>" --project backend\BuildKart.API
+dotnet user-secrets set "WHATSAPP_TEMPLATE_LANGUAGE" "en_US" --project backend\BuildKart.API
+dotnet user-secrets set "WHATSAPP_DEFAULT_COUNTRY_CODE" "91" --project backend\BuildKart.API
+```
+
+For a Worker deployment, store the token using `npx wrangler secret put WHATSAPP_TOKEN` and likewise store `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ADMIN_NUMBERS`, and both template names as Worker secrets. Set the non-secret language, country code, and API version as Worker vars. For local `wrangler dev`, use the ignored `worker\.dev.vars` file. Add a second admin number by adding it to `WHATSAPP_ADMIN_NUMBERS`, separated with a comma or semicolon; no code change is needed.
+
+Apply the SQL Server migration `database\whatsapp-notifications-upgrade.sql` to an existing database after `database\order-requests-upgrade.sql`. Apply `worker\whatsapp-notifications-upgrade.sql` once to an existing D1 database after `worker\order-requests-upgrade.sql`. For a fresh Worker local database, run the base schema, seed, order-request upgrade, and WhatsApp upgrade in that order. The notification log uses a unique order/recipient/type key to suppress duplicates; failures are recorded and are not automatically retried.
+
+To test, configure Meta's test token, Phone Number ID, approved templates and verified admin recipient, then submit a real test order through the API. Check the API/Worker logs and `WhatsAppNotificationLogs` for the provider acceptance result (`Accepted` means Meta accepted the API request; a delivery webhook is not configured, so it does not prove delivery). Automated tests use a mocked HTTP handler; they do not send a live WhatsApp message. Keep all credentials server-side—never put them in a `VITE_` variable, frontend source, or logs.
+
+For Worker deployments, set `JWT_SECRET`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` with Wrangler secrets. Point `VITE_API_BASE_URL` at the Worker API URL ending in `/api`; local .NET development uses `http://localhost:5000/api`.
 
 ### Run the Worker locally
 
@@ -62,10 +109,25 @@ cd worker
 npx wrangler d1 execute buildkartdb --local --file=base-schema.sql
 npx wrangler d1 execute buildkartdb --local --file=seed-d1.sql
 npx wrangler d1 execute buildkartdb --local --file=order-requests-upgrade.sql
+npx wrangler d1 execute buildkartdb --local --file=whatsapp-notifications-upgrade.sql
 npx wrangler dev
 ```
 
-`worker/.dev.vars` supplies local-only `JWT_SECRET`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` values; keep it out of source control. WhatsApp settings may be left empty locally. In the repository root, set `VITE_API_BASE_URL=http://localhost:8787/api` in `.env.local`, then run `npm run dev` in a second terminal. The local schema and seed steps are for a fresh D1 database; do not rerun the `ALTER TABLE` upgrade after it has already been applied.
+`worker/.dev.vars` supplies local-only credentials and WhatsApp settings; keep it out of source control. WhatsApp settings may be left empty locally. In the repository root, set `VITE_API_BASE_URL=http://localhost:8787/api` in `.env.local`, then run `npm run dev` in a second terminal. The local schema and seed steps are for a fresh D1 database; do not rerun either `ALTER TABLE` upgrade after it has already been applied.
+
+### Deploying the Worker and storefront to Cloudflare
+
+The Cloudflare deployment uses `worker\wrangler.toml`: it publishes the JavaScript Worker as `buildkart-material`, binds the existing `buildkartdb` D1 database, and uploads the root Vite `dist` output as static assets. `/api/*` runs through the Worker first; other routes are served by the static asset handler with SPA fallback. Do not configure this project as a static-assets-only Worker or Pages-only build.
+
+The GitHub Actions workflow `.github\workflows\deploy-cloudflare.yml` builds the storefront, installs Wrangler in `worker`, and deploys the combined Worker and assets on pushes to `main`. It can also be started manually from the Actions tab, but only for `main`. Before pushing or starting that workflow:
+
+1. In GitHub repository **Settings → Secrets and variables → Actions**, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token must have permission to edit Workers scripts and deploy Worker assets in the account. These are deployment credentials, not WhatsApp credentials.
+2. Confirm the `database_id` in `worker\wrangler.toml` is the production D1 database you intend to keep. The workflow binds it but does not create, replace, or migrate database contents.
+3. Configure runtime values on the Cloudflare Worker named `buildkart-material` (or use `wrangler secret put` from `worker`): `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ADMIN_NUMBERS`, and the approved WhatsApp template names. Add non-secret `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_DEFAULT_COUNTRY_CODE`, and `WHATSAPP_API_VERSION` as Worker variables. Never put runtime secrets in GitHub workflow YAML or frontend `VITE_` variables.
+4. Apply any outstanding D1 migrations once, before production traffic. Do not run these migration scripts on a database that has already received them.
+5. Disable or disconnect any competing static-only Cloudflare Git deployment for this repository. Leave this GitHub Actions workflow as the single production deploy path.
+
+Then push the reviewed changes to `main` or manually run **Deploy BuildKart Worker and storefront** from GitHub Actions. I have not deployed these changes. The Worker environment will expose variables and secrets after the script deployment; setting them before the first deployment may require the existing Cloudflare dashboard UI.
 
 To allow a different frontend origin, set `Cors:AllowedOrigins` (for example, `Cors__AllowedOrigins__0` in the environment). Keep this list limited to trusted origins.
 

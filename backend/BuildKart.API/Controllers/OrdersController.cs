@@ -17,14 +17,69 @@ public sealed class OrdersController(
 {
     [HttpGet]
     [Authorize(Policy = AuthorizationPolicies.AdminOnly)]
-    public async Task<ActionResult<IReadOnlyList<OrderDto>>> GetAll(CancellationToken cancellationToken)
+    public async Task<ActionResult<PagedResultDto<OrderDto>>> GetAll(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 50,
+        [FromQuery] string? search = null,
+        [FromQuery] string? status = null,
+        CancellationToken cancellationToken = default)
     {
-        var orders = await LoadOrders()
-            .Where(order => order.Thickness != null)
+        if (page < 1 || pageSize is < 1 or > 100)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Page must be at least 1 and page size must be between 1 and 100."
+            });
+        }
+
+        if ((long)(page - 1) * pageSize > int.MaxValue)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "The requested page is too large."
+            });
+        }
+
+        if (search?.Length > 100)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Status = StatusCodes.Status400BadRequest,
+                Title = "Search text cannot exceed 100 characters."
+            });
+        }
+
+        var ordersQuery = LoadOrders()
+            .Where(order => order.Thickness != null);
+        var normalizedSearch = search?.Trim();
+        if (!string.IsNullOrEmpty(normalizedSearch))
+        {
+            ordersQuery = ordersQuery.Where(order =>
+                order.OrderNumber.Contains(normalizedSearch) ||
+                order.Customer.Name.Contains(normalizedSearch) ||
+                order.Customer.Phone.Contains(normalizedSearch));
+        }
+
+        if (!string.IsNullOrWhiteSpace(status))
+        {
+            ordersQuery = ordersQuery.Where(order => order.Status == status.Trim());
+        }
+
+        var totalCount = await ordersQuery.CountAsync(cancellationToken);
+        var orders = await ordersQuery
             .OrderByDescending(order => order.CreatedAtUtc)
-            .Take(500)
+            .ThenByDescending(order => order.Id)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
             .ToListAsync(cancellationToken);
-        return Ok(orders.Select(ToDto).ToList());
+        return Ok(new PagedResultDto<OrderDto>(
+            orders.Select(ToDto).ToList(),
+            page,
+            pageSize,
+            totalCount,
+            (int)Math.Ceiling(totalCount / (double)pageSize)));
     }
 
     [HttpGet("{id:int}")]
@@ -74,7 +129,7 @@ public sealed class OrdersController(
 
         var order = await LoadOrders()
             .SingleAsync(item => item.Id == result.Order.Id, cancellationToken);
-        await whatsapp.SendOrderRequestAsync(order, cancellationToken);
+        await whatsapp.SendOrderCreatedNotificationsAsync(order, CancellationToken.None);
         return CreatedAtAction(nameof(GetById), new { id = order.Id }, ToDto(order));
     }
 
@@ -85,12 +140,12 @@ public sealed class OrdersController(
         UpdateOrderStatusRequest request,
         CancellationToken cancellationToken)
     {
-        if (request.Status is null && request.PaymentStatus is null)
+        if (request.Status is null)
         {
             return BadRequest(new ProblemDetails
             {
                 Status = StatusCodes.Status400BadRequest,
-                Title = "Provide an order status or payment status."
+                Title = "Provide an order status."
             });
         }
 
@@ -100,8 +155,7 @@ public sealed class OrdersController(
             return NotFound();
         }
 
-        if (request.Status is not null) order.Status = request.Status;
-        if (request.PaymentStatus is not null) order.PaymentStatus = request.PaymentStatus;
+        order.Status = request.Status;
         await dbContext.SaveChangesAsync(cancellationToken);
 
         var updated = await LoadOrders().SingleAsync(item => item.Id == id, cancellationToken);

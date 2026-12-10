@@ -28,6 +28,13 @@ public sealed record OrderDto(
     DateTimeOffset CreatedAtUtc,
     IReadOnlyList<OrderItemDto> Items);
 
+public sealed record PagedResultDto<T>(
+    IReadOnlyList<T> Items,
+    int Page,
+    int PageSize,
+    int TotalCount,
+    int TotalPages);
+
 public sealed class CreateOrderRequest
 {
     [Range(0, int.MaxValue)]
@@ -53,6 +60,8 @@ public sealed class CreateOrderRequest
 
     [Required, StringLength(300, MinimumLength = 2)]
     public string SiteAddress { get; init; } = string.Empty;
+
+    public bool WhatsAppOptIn { get; init; }
 }
 
 public sealed class CreateOrderItemRequest
@@ -68,7 +77,4 @@ public sealed class UpdateOrderStatusRequest
 {
     [RegularExpression("^(New Request|Contacted|Confirmed|Completed|Cancelled)$")]
     public string? Status { get; init; }
-
-    [RegularExpression("^(Not Paid|Paid)$")]
-    public string? PaymentStatus { get; init; }
 }

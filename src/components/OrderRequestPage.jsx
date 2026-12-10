@@ -5,9 +5,14 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
   const [size, setSize] = useState(productDetails.size);
   const [quantity, setQuantity] = useState(String(initialQuantity || 1));
   const [location, setLocation] = useState(customer.address || '');
+  const [whatsAppOptIn, setWhatsAppOptIn] = useState(false);
   const [error, setError] = useState('');
   const [orderId, setOrderId] = useState('');
   const [saving, setSaving] = useState(false);
+
+  useEffect(() => {
+    setWhatsAppOptIn(false);
+  }, [customer.phone]);
 
   useEffect(() => {
     if (orderId) window.scrollTo(0, 0);
@@ -68,6 +73,7 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
           : size,
         quantity: parsedQuantity,
         siteAddress: location.trim(),
+        whatsAppOptIn,
       });
       setOrderId(result.orderNumber);
       onCustomer('address', location.trim());
@@ -147,6 +153,14 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
             </div>
             <div className="order-payment-zero">₹0 Payment</div>
             <p className="order-payment-note">Customer doesn't pay anything here.</p>
+            <label className="whatsapp-opt-in">
+              <input
+                type="checkbox"
+                checked={whatsAppOptIn}
+                onChange={(event) => setWhatsAppOptIn(event.target.checked)}
+              />
+              <span>I agree to receive order updates on WhatsApp at {customer.phone}.</span>
+            </label>
             {error && <p className="order-form-error" role="alert">{error}</p>}
             <button type="submit" className="button button-primary" disabled={saving}>
               {saving ? 'Submitting…' : 'Submit Order Request'}

@@ -59,6 +59,7 @@ export default function PaymentDialog({
   cart,
   cartTotal,
   customerDetails,
+  whatsAppOptIn = false,
   canCheckout,
 }) {
   const isExplicitPreview = initialPreviewAmount > 0 || initialPreviewTotal > 0;
@@ -153,6 +154,7 @@ export default function PaymentDialog({
         customerPhone: checkoutCustomer.phone.trim(),
         siteAddress: checkoutCustomer.address.trim() || null,
         postalCode: checkoutCustomer.pin.trim() || null,
+        whatsAppOptIn,
         items: cart.map(({ product, quantity }) => ({
           productId: Number(product.id),
           quantity,

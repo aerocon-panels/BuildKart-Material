@@ -67,6 +67,7 @@ function App() {
     location: DEFAULT_SETTINGS.location,
   }));
   const [customer, setCustomer] = useState(CUSTOMER_DEFAULTS);
+  const [whatsAppOptIn, setWhatsAppOptIn] = useState(false);
   const [category, setCategory] = useState('All materials');
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState('featured');
@@ -132,6 +133,10 @@ function App() {
   const selectedOrderProductDetails = selectedOrderProduct
     ? orderProductDetails(selectedOrderProduct, {}, orderableProducts)
     : null;
+
+  useEffect(() => {
+    setWhatsAppOptIn(false);
+  }, [customer.phone]);
 
   useEffect(() => {
     function handlePopState() {
@@ -535,6 +540,8 @@ function App() {
       onRemove={(id) => setCart((current) => current.filter((item) => item.product.id !== id))}
       customer={customer}
       onCustomer={updateCustomer}
+      whatsAppOptIn={whatsAppOptIn}
+      onWhatsAppOptIn={setWhatsAppOptIn}
       subtotal={subtotal}
       units={units}
       discount={discount}
@@ -970,6 +977,7 @@ function App() {
           cart={cart}
           cartTotal={total}
           customerDetails={customer}
+          whatsAppOptIn={whatsAppOptIn}
           canCheckout={catalogMode === 'api'}
         />
       )}

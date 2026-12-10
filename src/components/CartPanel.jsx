@@ -8,7 +8,7 @@ function productPriceLabel(product) {
     : ` · ${money(product.rate)} / sq ft`;
 }
 
-export default function CartPanel({ cart, onQuantity, onRemove, customer, onCustomer, subtotal, units, discount, gst, total, phone, upi, advance, onAdvance, onWhatsApp, onPdf, onPayment, checkoutMode = false }) {
+export default function CartPanel({ cart, onQuantity, onRemove, customer, onCustomer, whatsAppOptIn, onWhatsAppOptIn, subtotal, units, discount, gst, total, phone, upi, advance, onAdvance, onWhatsApp, onPdf, onPayment, checkoutMode = false }) {
   const advanceAmount = total * advance / 100;
   const hasPriceOnRequest = cart.some(({ product }) => product.priceAvailable === false);
 
@@ -68,6 +68,14 @@ export default function CartPanel({ cart, onQuantity, onRemove, customer, onCust
           </label>
           <label>Site address
             <input value={customer.address} onChange={(event) => onCustomer('address', event.target.value)} placeholder="Area, city" />
+          </label>
+          <label className="whatsapp-opt-in">
+            <input
+              type="checkbox"
+              checked={whatsAppOptIn}
+              onChange={(event) => onWhatsAppOptIn(event.target.checked)}
+            />
+            <span>If I place an order, I agree to receive order updates on WhatsApp at {customer.phone}.</span>
           </label>
           <label>PIN code
             <input value={customer.pin} onChange={(event) => onCustomer('pin', event.target.value)} inputMode="numeric" placeholder="Site PIN code" />

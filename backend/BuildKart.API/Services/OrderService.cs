@@ -42,6 +42,7 @@ public sealed class OrderService(BuildKartDbContext dbContext, SalesTaxPolicy ta
             Customer = customer,
             OrderNumber = $"BK-{Guid.NewGuid():N}"[..13].ToUpperInvariant(),
             Status = "Pending",
+            WhatsAppOptIn = request.WhatsAppOptIn,
             TaxRate = taxPolicy.Rate,
             CreatedAtUtc = DateTimeOffset.UtcNow
         };
@@ -72,6 +73,16 @@ public sealed class OrderService(BuildKartDbContext dbContext, SalesTaxPolicy ta
         int customerId,
         CancellationToken cancellationToken)
     {
+        if (request.Quantity is < 1 or > 100000)
+        {
+            return (null, StatusCodes.Status400BadRequest, "Quantity must be between 1 and 100000.");
+        }
+
+        if (request.ProductId < 0)
+        {
+            return (null, StatusCodes.Status400BadRequest, "The selected product ID is invalid.");
+        }
+
         var customer = await dbContext.Customers
             .SingleOrDefaultAsync(item => item.Id == customerId, cancellationToken);
         if (customer is null)
@@ -88,20 +99,29 @@ public sealed class OrderService(BuildKartDbContext dbContext, SalesTaxPolicy ta
             return (null, StatusCodes.Status400BadRequest, "Select a supported order-request product.");
         }
 
+        var productSku = request.ProductSku?.Trim();
+        if (request.ProductId <= 0 && string.IsNullOrWhiteSpace(productSku))
+        {
+            return (null, StatusCodes.Status400BadRequest, "Select a product for this order request.");
+        }
+
         var productQuery = dbContext.Products
             .Include(item => item.Category)
             .Where(item => item.IsActive && item.Category.Name == productCategory);
         var product = request.ProductId > 0
             ? await productQuery.SingleOrDefaultAsync(item => item.Id == request.ProductId, cancellationToken)
-            : !string.IsNullOrWhiteSpace(request.ProductSku)
-                ? await productQuery.SingleOrDefaultAsync(item => item.Sku == request.ProductSku, cancellationToken)
+            : !string.IsNullOrWhiteSpace(productSku)
+                ? await productQuery.SingleOrDefaultAsync(item => item.Sku == productSku, cancellationToken)
                 : null;
-        product ??= await productQuery
-            .OrderBy(item => item.Id)
-            .FirstOrDefaultAsync(cancellationToken);
         if (product is null)
         {
-            return (null, StatusCodes.Status400BadRequest, "The selected order-request product is unavailable.");
+            return (null, StatusCodes.Status400BadRequest, "The selected product does not exist, is inactive, or is not in the selected category.");
+        }
+
+        if (!string.IsNullOrWhiteSpace(productSku) &&
+            !string.Equals(product.Sku, productSku, StringComparison.OrdinalIgnoreCase))
+        {
+            return (null, StatusCodes.Status400BadRequest, "The selected product ID and SKU do not match.");
         }
 
         customer.Address = request.SiteAddress.Trim();
@@ -115,7 +135,11 @@ public sealed class OrderService(BuildKartDbContext dbContext, SalesTaxPolicy ta
             Thickness = request.Thickness,
             Size = request.Size,
             Notes = string.IsNullOrWhiteSpace(request.ProductName) ? product.Name : request.ProductName.Trim(),
+            WhatsAppOptIn = request.WhatsAppOptIn,
+            Subtotal = 0,
             TaxRate = 0,
+            TaxAmount = 0,
+            Total = 0,
             CreatedAtUtc = DateTimeOffset.UtcNow,
             Items =
             [

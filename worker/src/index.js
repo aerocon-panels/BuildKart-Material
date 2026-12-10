@@ -204,7 +204,7 @@ function totals(subtotal, taxRateInput) {
 }
 
 // Creates the order and its items. Returns the order summary.
-async function createOrder(env, customerRaw, items, taxRateInput, notes) {
+async function createOrder(env, customerRaw, items, taxRateInput, notes, whatsAppOptIn = false) {
   const customerId = await upsertCustomer(env, customerRaw);
   const { lines, subtotal } = await priceItems(env, items);
   const t = totals(subtotal, taxRateInput);
@@ -212,9 +212,19 @@ async function createOrder(env, customerRaw, items, taxRateInput, notes) {
 
   const stmts = [
     env.DB.prepare(
-      `INSERT INTO Orders (OrderNumber, CustomerId, Subtotal, TaxRate, TaxAmount, Total, Notes)
-       VALUES (?, ?, ?, ?, ?, ?, ?)`
-    ).bind(orderNumber, customerId, subtotal, t.taxRate, t.taxAmount, t.total, notes ?? null),
+      `INSERT INTO Orders
+         (OrderNumber, CustomerId, Subtotal, TaxRate, TaxAmount, Total, Notes, WhatsAppOptIn)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)`
+    ).bind(
+      orderNumber,
+      customerId,
+      subtotal,
+      t.taxRate,
+      t.taxAmount,
+      t.total,
+      notes ?? null,
+      whatsAppOptIn === true ? 1 : 0
+    ),
     ...lines.map((l) =>
       env.DB.prepare(
         `INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPriceAtOrder)
@@ -222,7 +232,8 @@ async function createOrder(env, customerRaw, items, taxRateInput, notes) {
       ).bind(orderNumber, l.productId, l.quantity, l.unitPrice)
     ),
   ];
-  await env.DB.batch(stmts);
+  const results = await env.DB.batch(stmts);
+  await notifySavedOrder(env, results[0].meta.last_row_id);
   return { ok: true, orderNumber, customerId, subtotal, ...t };
 }
 
@@ -278,59 +289,205 @@ async function loadOrderRequests(env, customerId) {
   return result.results.map(orderRequestJson);
 }
 
-async function notifyAdminOfOrder(env, order) {
-  const token = env.WHATSAPP_TOKEN;
-  const phoneNumberId = env.WHATSAPP_PHONE_NUMBER_ID;
-  const adminNumber = env.ADMIN_WHATSAPP_NUMBER;
-  if (!token || !phoneNumberId || !adminNumber) {
-    console.warn(`WhatsApp notification skipped for ${order.orderNumber}: WhatsApp environment settings are incomplete.`);
+async function loadNotificationOrder(env, orderId) {
+  const { results } = await env.DB.prepare(
+    `SELECT o.Id, o.OrderNumber, o.Total, o.Status, o.PaymentStatus, o.WhatsAppOptIn,
+            o.Thickness, o.Size, o.CreatedAtUtc,
+            c.Name AS CustomerName, c.Phone AS CustomerPhone, c.Address AS DeliveryAddress,
+            oi.Quantity, p.Name AS ProductName
+     FROM Orders o
+     JOIN Customers c ON c.Id = o.CustomerId
+     LEFT JOIN OrderItems oi ON oi.OrderId = o.Id
+     LEFT JOIN Products p ON p.Id = oi.ProductId
+     WHERE o.Id = ?
+     ORDER BY oi.Id`
+  ).bind(orderId).all();
+  if (!results.length) return null;
+  const order = results[0];
+  return {
+    ...order,
+    Items: results.filter((row) => row.ProductName).map((row) => ({
+      productName: row.ProductName,
+      quantity: row.Quantity,
+    })),
+  };
+}
+
+function normalizeWhatsAppNumber(value) {
+  const digits = String(value || "").replace(/\D/g, "");
+  return digits.length >= 7 && digits.length <= 15 ? digits : null;
+}
+
+function normalizeCustomerWhatsAppNumber(value, countryCode) {
+  let digits = String(value || "").replace(/\D/g, "");
+  const countryDigits = String(countryCode || "").replace(/\D/g, "");
+  if (digits.length === 10) {
+    if (countryDigits.length < 1 || countryDigits.length > 3) return null;
+    digits = countryDigits + digits;
+  }
+  return digits.length >= 7 && digits.length <= 15 ? digits : null;
+}
+
+function productSummary(order) {
+  const summary = order.Items
+    .map((item) => `${item.productName} × ${item.quantity}`)
+    .join("; ");
+  const orderRequestDetails = order.Thickness
+    ? ` (${order.Thickness}${order.Size ? `, ${order.Size.replace(/\s+x\s+/i, " × ")}` : ""})`
+    : "";
+  const result = `${summary}${orderRequestDetails}`;
+  return result.length <= 900 ? result : `${result.slice(0, 897)}...`;
+}
+
+function notificationParameters(order, type) {
+  const products = productSummary(order);
+  const total = `INR ${Number(order.Total).toFixed(2)}`;
+  const createdAt = `${order.CreatedAtUtc} UTC`;
+  return type === "Customer"
+    ? [order.CustomerName, order.OrderNumber, products, total, order.DeliveryAddress || "", createdAt]
+    : [
+      order.OrderNumber,
+      order.CustomerName,
+      order.CustomerPhone,
+      products,
+      total,
+      order.DeliveryAddress || "",
+      createdAt,
+    ];
+}
+
+async function sendWhatsAppTemplate(env, order, recipient, type, templateName) {
+  if (!templateName) {
+    console.warn(`WhatsApp ${type} notification skipped for ${order.OrderNumber}: template is not configured.`);
     return;
   }
 
-  const apiVersion = (env.WHATSAPP_API_VERSION || "v22.0").replace(/^v?/i, "v");
-  const message = [
-    "🛒 New Order Request – BuildKart",
-    "Hello Admin,",
-    "You have received a new order request!",
-    `Order ID: ${order.orderNumber}`,
-    "Customer Details",
-    `• Name: ${order.customerName}`,
-    `• Mobile: ${order.customerMobile}`,
-    `• Location: ${order.customerLocation}`,
-    "Product Details",
-    `• Product: ${order.productName}`,
-    `• Thickness: ${order.thickness}`,
-    `• Size: ${order.size.replace(" x ", " × ")}`,
-    `• Requested Quantity: ${order.quantity} Pieces`,
-    `Payment Status: ${order.paymentStatus}`,
-    `Order Status: ${order.status}`,
-    "Please check the order in your BuildKart Admin Dashboard.",
-    "Thank you!",
-    "– BuildKart Store",
-  ].join("\n");
+  let claimed;
+  try {
+    claimed = await env.DB.prepare(
+      `INSERT OR IGNORE INTO WhatsAppNotificationLogs
+         (OrderId, Recipient, NotificationType, Status, AttemptCount)
+       VALUES (?, ?, ?, 'Sending', 1)`
+    ).bind(order.Id, recipient, type).run();
+  } catch (error) {
+    console.error(`WhatsApp ${type} notification could not be claimed for ${order.OrderNumber}.`, error);
+    return;
+  }
+  if (Number(claimed.meta?.changes || 0) !== 1) {
+    console.info(`Duplicate WhatsApp ${type} notification skipped for ${order.OrderNumber}.`);
+    return;
+  }
 
   try {
+    const apiVersion = (env.WHATSAPP_API_VERSION || "v22.0").replace(/^v?/i, "v");
+    if (!/^v\d+\.\d+$/.test(apiVersion)) {
+      throw new Error("Invalid WhatsApp API version configuration");
+    }
     const response = await fetch(
-      `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(phoneNumberId)}/messages`,
+      `https://graph.facebook.com/${apiVersion}/${encodeURIComponent(env.WHATSAPP_PHONE_NUMBER_ID)}/messages`,
       {
         method: "POST",
         headers: {
-          Authorization: `Bearer ${token}`,
+          Authorization: `Bearer ${env.WHATSAPP_TOKEN}`,
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
           messaging_product: "whatsapp",
-          to: adminNumber.replace(/\D/g, ""),
-          type: "text",
-          text: { body: message },
+          to: recipient,
+          type: "template",
+          template: {
+            name: templateName,
+            language: { code: env.WHATSAPP_TEMPLATE_LANGUAGE || "en_US" },
+            components: [{
+              type: "body",
+              parameters: notificationParameters(order, type)
+                .map((text) => ({ type: "text", text: String(text) })),
+            }],
+          },
         }),
       }
     );
     if (!response.ok) {
-      console.error(`WhatsApp notification failed for ${order.orderNumber}: HTTP ${response.status}.`);
+      await env.DB.prepare(
+        `UPDATE WhatsAppNotificationLogs
+         SET Status = 'Failed', LastError = ?, UpdatedAtUtc = CURRENT_TIMESTAMP
+         WHERE OrderId = ? AND Recipient = ? AND NotificationType = ?`
+      ).bind(`HTTP ${response.status}`, order.Id, recipient, type).run();
+      console.error(`WhatsApp ${type} notification failed for ${order.OrderNumber}: HTTP ${response.status}.`);
+      return;
     }
+
+    const result = await response.json();
+    await env.DB.prepare(
+      `UPDATE WhatsAppNotificationLogs
+       SET Status = 'Accepted', ProviderMessageId = ?, LastError = NULL, UpdatedAtUtc = CURRENT_TIMESTAMP
+       WHERE OrderId = ? AND Recipient = ? AND NotificationType = ?`
+    ).bind(result.messages?.[0]?.id || null, order.Id, recipient, type).run();
+    console.info(`WhatsApp ${type} notification accepted for ${order.OrderNumber}.`);
   } catch (error) {
-    console.error(`WhatsApp notification failed for ${order.orderNumber}.`, error);
+    try {
+      await env.DB.prepare(
+        `UPDATE WhatsAppNotificationLogs
+         SET Status = 'Failed', LastError = ?, UpdatedAtUtc = CURRENT_TIMESTAMP
+         WHERE OrderId = ? AND Recipient = ? AND NotificationType = ?`
+      ).bind(
+        error instanceof Error ? error.message.slice(0, 500) : "Request failed",
+        order.Id,
+        recipient,
+        type
+      ).run();
+    } catch (logError) {
+      console.error(`WhatsApp notification failure could not be recorded for ${order.OrderNumber}.`, logError);
+    }
+    console.error(`WhatsApp ${type} notification failed for ${order.OrderNumber}.`, error);
+  }
+}
+
+async function notifyOrderCreated(env, order) {
+  const token = env.WHATSAPP_TOKEN;
+  const phoneNumberId = env.WHATSAPP_PHONE_NUMBER_ID;
+  if (!token || !phoneNumberId) {
+    console.warn(`WhatsApp notifications skipped for ${order.OrderNumber}: Cloud API credentials are incomplete.`);
+    return;
+  }
+
+  const configuredRecipients = env.WHATSAPP_ADMIN_NUMBERS || env.ADMIN_WHATSAPP_NUMBER || "";
+  const recipients = [...new Set(configuredRecipients
+    .split(/[;,]/)
+    .map(normalizeWhatsAppNumber)
+    .filter(Boolean))];
+  if (!recipients.length) {
+    console.warn(`WhatsApp admin notifications disabled for ${order.OrderNumber}: no valid recipients configured.`);
+  }
+  for (const recipient of recipients) {
+    await sendWhatsAppTemplate(env, order, recipient, "Admin", env.WHATSAPP_ADMIN_TEMPLATE_NAME);
+  }
+
+  if (order.WhatsAppOptIn) {
+    const customerRecipient = normalizeCustomerWhatsAppNumber(
+      order.CustomerPhone,
+      env.WHATSAPP_DEFAULT_COUNTRY_CODE
+    );
+    if (!customerRecipient) {
+      console.warn(`WhatsApp customer confirmation skipped for ${order.OrderNumber}: customer number is not international.`);
+    } else {
+      await sendWhatsAppTemplate(
+        env,
+        order,
+        customerRecipient,
+        "Customer",
+        env.WHATSAPP_CUSTOMER_TEMPLATE_NAME
+      );
+    }
+  }
+}
+
+async function notifySavedOrder(env, orderId) {
+  try {
+    const order = await loadNotificationOrder(env, orderId);
+    if (order) await notifyOrderCreated(env, order);
+  } catch (error) {
+    console.error(`Order notification processing failed for order ID ${orderId}; saved order remains unchanged.`, error);
   }
 }
 
@@ -392,9 +549,16 @@ async function createOrderRequest(env, customerId, body) {
     ).bind(location, customerId),
     env.DB.prepare(
       `INSERT INTO Orders
-         (OrderNumber, CustomerId, Status, PaymentStatus, Thickness, Size, Subtotal, TaxRate, TaxAmount, Total, Notes)
-       VALUES (?, ?, 'New Request', 'Not Paid', ?, ?, 0, 0, 0, 0, ?)`
-    ).bind(temporaryNumber, customerId, thickness, size, productName || product.Name),
+         (OrderNumber, CustomerId, Status, PaymentStatus, Thickness, Size, Subtotal, TaxRate, TaxAmount, Total, Notes, WhatsAppOptIn)
+       VALUES (?, ?, 'New Request', 'Not Paid', ?, ?, 0, 0, 0, 0, ?, ?)`
+    ).bind(
+      temporaryNumber,
+      customerId,
+      thickness,
+      size,
+      productName || product.Name,
+      body.whatsAppOptIn === true ? 1 : 0
+    ),
     env.DB.prepare(
       `INSERT INTO OrderItems (OrderId, ProductId, Quantity, UnitPriceAtOrder)
        VALUES ((SELECT Id FROM Orders WHERE OrderNumber = ?), ?, ?, ?)`
@@ -406,7 +570,7 @@ async function createOrderRequest(env, customerId, body) {
   const orderId = results[1].meta.last_row_id;
   const order = await loadOrderRequest(env, orderId);
   if (!order) throw new Error("Saved order request could not be loaded");
-  await notifyAdminOfOrder(env, order);
+  await notifySavedOrder(env, orderId);
   return order;
 }
 
@@ -525,7 +689,8 @@ async function route(request, env) {
       body.customer ?? body,
       normalizeItems(body),
       body.taxRate,
-      body.notes
+      body.notes,
+      body.whatsAppOptIn === true
     );
     return json({
       ...result,

@@ -13,8 +13,10 @@ function readToken(key) {
 async function request(path, options = {}) {
   const headers = new Headers(options.headers || {});
   const method = (options.method || 'GET').toUpperCase();
-  const adminRequest = (path === 'orders' && method === 'GET')
-    || (path.startsWith('orders/') && method === 'PUT');
+  const requestPath = path.split('?')[0];
+  const adminRequest = (requestPath === 'orders' && method === 'GET')
+    || (/^orders\/\d+$/.test(requestPath) && method === 'GET')
+    || (/^orders\/\d+\/status$/.test(requestPath) && method === 'PUT');
   const token = readToken(adminRequest ? 'bk_admin' : 'bk_signup');
   if (token) headers.set('Authorization', `Bearer ${token}`);
 
@@ -57,8 +59,15 @@ export function loadMyOrders(signal) {
   return request('orders/mine', { signal });
 }
 
-export function loadAdminOrders(signal) {
-  return request('orders', { signal });
+export function loadAdminOrders({ page, pageSize, search, status }, signal) {
+  const parameters = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+  if (search.trim()) parameters.set('search', search.trim());
+  if (status) parameters.set('status', status);
+  return request(`orders?${parameters}`, { signal });
+}
+
+export function loadAdminOrder(orderId, signal) {
+  return request(`orders/${encodeURIComponent(orderId)}`, { signal });
 }
 
 export function updateOrderStatus(orderId, status) {

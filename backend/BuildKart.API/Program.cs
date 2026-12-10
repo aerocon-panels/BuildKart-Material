@@ -123,3 +123,5 @@ app.UseMiddleware<DatabaseAvailabilityMiddleware>();
 app.MapControllers();
 
 app.Run();
+
+public partial class Program { }

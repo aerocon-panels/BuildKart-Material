@@ -14,6 +14,7 @@ public sealed class BuildKartDbContext(DbContextOptions<BuildKartDbContext> opti
     public DbSet<Payment> Payments => Set<Payment>();
     public DbSet<AdminUser> AdminUsers => Set<AdminUser>();
     public DbSet<ProductImage> ProductImages => Set<ProductImage>();
+    public DbSet<WhatsAppNotificationLog> WhatsAppNotificationLogs => Set<WhatsAppNotificationLog>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -48,6 +49,20 @@ public sealed class BuildKartDbContext(DbContextOptions<BuildKartDbContext> opti
                 .WithMany(customer => customer.Orders)
                 .HasForeignKey(order => order.CustomerId)
                 .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<WhatsAppNotificationLog>(entity =>
+        {
+            entity.HasIndex(notification => new
+            {
+                notification.OrderId,
+                notification.Recipient,
+                notification.NotificationType
+            }).IsUnique();
+            entity.HasOne<Order>()
+                .WithMany()
+                .HasForeignKey(notification => notification.OrderId)
+                .OnDelete(DeleteBehavior.Cascade);
         });
 
         modelBuilder.Entity<OrderItem>(entity =>

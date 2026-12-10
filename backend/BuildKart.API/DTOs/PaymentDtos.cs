@@ -45,6 +45,8 @@ public sealed class CreatePaymentCheckoutRequest
     [StringLength(20)]
     public string? PostalCode { get; init; }
 
+    public bool WhatsAppOptIn { get; init; }
+
     [Required, MinLength(1)]
     public List<CreateOrderItemRequest> Items { get; init; } = [];
 }
