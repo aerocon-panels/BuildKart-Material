@@ -275,6 +275,7 @@ label input, .quote-card label input, .settings-dialog label input { width: 100%
 .order-success { margin-top: 22px; padding: 17px; border-radius: 8px; background: #eaf5ec; color: #24633b; }
 .order-success h2 { margin-top: 0; color: inherit; }
 .order-success p { margin-bottom: 0; font-size: 13px; }
+.order-whatsapp-button { margin-top: 14px; }
 .track-orders-page > .button { margin-bottom: 20px; }
 .admin-dashboard-heading { display: flex; align-items: center; justify-content: space-between; gap: 20px; margin-bottom: 20px; }
 .admin-order-filters { display: grid; grid-template-columns: minmax(220px, 1fr) minmax(180px, 280px); gap: 13px; margin-bottom: 20px; }

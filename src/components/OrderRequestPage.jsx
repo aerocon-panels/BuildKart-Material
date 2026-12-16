@@ -1,4 +1,8 @@
 import { useEffect, useMemo, useState } from 'react';
+import { money } from '../data.js';
+import { createOrderWhatsAppLink } from '../orderWhatsApp.js';
+
+const SHOP_WHATSAPP_NUMBER = import.meta.env.VITE_WHATSAPP_NUMBER || '';
 
 export default function OrderRequestPage({ customer, productDetails, initialQuantity, onCustomer, onSubmit, onBack }) {
   const [thickness, setThickness] = useState(productDetails.thickness);
@@ -7,7 +11,7 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
   const [location, setLocation] = useState(customer.address || '');
   const [whatsAppOptIn, setWhatsAppOptIn] = useState(false);
   const [error, setError] = useState('');
-  const [orderId, setOrderId] = useState('');
+  const [savedOrder, setSavedOrder] = useState(null);
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -15,8 +19,8 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
   }, [customer.phone]);
 
   useEffect(() => {
-    if (orderId) window.scrollTo(0, 0);
-  }, [orderId]);
+    if (savedOrder) window.scrollTo(0, 0);
+  }, [savedOrder]);
 
   const sizeOptions = useMemo(() => {
     if (productDetails.category !== 'Aerocon Panels') return productDetails.sizeOptions;
@@ -60,6 +64,9 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
         && (!choice.size || choice.size === size)
       )) || productDetails.productChoices.find((choice) => !choice.thickness || choice.thickness === thickness)
         || productDetails.productChoices[0];
+      const orderSize = productDetails.category === 'Roofing Sheets' && productDetails.sizeInputType === 'number'
+        ? `${size}ft length`
+        : size;
       const result = await onSubmit({
         ...(Number.isInteger(Number(productChoice?.id)) && Number(productChoice?.id) > 0
           ? { productId: Number(productChoice.id) }
@@ -68,14 +75,12 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
         productName: productDetails.productName,
         productCategory: productDetails.category,
         thickness,
-        size: productDetails.category === 'Roofing Sheets' && productDetails.sizeInputType === 'number'
-          ? `${size}ft length`
-          : size,
+        size: orderSize,
         quantity: parsedQuantity,
         siteAddress: location.trim(),
         whatsAppOptIn,
       });
-      setOrderId(result.orderNumber);
+      setSavedOrder(result);
       onCustomer('address', location.trim());
     } catch (submitError) {
       setError(submitError.message || 'The order request could not be submitted. Please try again.');
@@ -84,6 +89,18 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
     }
   }
 
+  const whatsappLink = savedOrder && createOrderWhatsAppLink(SHOP_WHATSAPP_NUMBER, {
+    orderId: savedOrder.orderNumber,
+    customerName: savedOrder.customerName,
+    customerMobile: savedOrder.customerMobile,
+    customerLocation: savedOrder.customerLocation,
+    items: savedOrder.items,
+    thickness: savedOrder.thickness,
+    size: savedOrder.size,
+    paymentStatus: savedOrder.paymentStatus,
+    orderStatus: savedOrder.status,
+  });
+
   return (
     <section className="section order-request-page">
       <button type="button" className="button button-outline" onClick={onBack}>Back to Products</button>
@@ -91,10 +108,15 @@ export default function OrderRequestPage({ customer, productDetails, initialQuan
         <span className="eyebrow">{productDetails.category.toUpperCase()} · ORDER REQUEST</span>
         <h1>Request {productDetails.productName}</h1>
         <p>Choose your product options and quantity. The store will contact you to confirm the request.</p>
-        {orderId ? (
+        {savedOrder ? (
           <div className="order-success" role="status">
             <h2>Order request submitted</h2>
-            <p>Your Order ID is <strong>{orderId}</strong>. You can follow its status from Track Order.</p>
+            <p>Your Order ID is <strong>{savedOrder.orderNumber}</strong>. You can follow its status from Track Order.</p>
+            {whatsappLink && (
+              <a className="button button-primary order-whatsapp-button" href={whatsappLink} target="_blank" rel="noopener noreferrer">
+                Send order on WhatsApp
+              </a>
+            )}
           </div>
         ) : (
           <form onSubmit={submit}>

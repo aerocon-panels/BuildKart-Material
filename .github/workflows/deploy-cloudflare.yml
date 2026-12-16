@@ -35,6 +35,8 @@ jobs:
 
       - name: Build storefront assets
         run: npm run build
+        env:
+          VITE_WHATSAPP_NUMBER: ${{ vars.VITE_WHATSAPP_NUMBER }}
 
       - name: Deploy Worker, D1 binding, and assets
         working-directory: worker

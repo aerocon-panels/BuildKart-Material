@@ -1,4 +1,4 @@
-const API_BASE = 'https://buildkart-api.saas-agency2021.workers.dev/api/';
+import { API_BASE } from './apiClient.js';
 
 async function request(path, options) {
   const response = await fetch(API_BASE + path, options);

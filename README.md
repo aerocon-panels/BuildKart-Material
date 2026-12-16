@@ -28,7 +28,7 @@ dotnet run --project backend\BuildKart.API
 ```
 
 The development launch profile listens at `http://localhost:5000`, loads .NET User Secrets, and allows the Vite origin `http://localhost:5173` by default.
-The storefront reads products and categories from `http://localhost:5000/api` by default. To use another API URL, set `VITE_API_BASE_URL` in a root `.env` file before starting Vite (see [.env.example](./.env.example)). It shows a loading state while requesting the API and reports API errors; if the API is unavailable, the storefront uses products saved in this browser without replacing them. When API data is available, catalogue management is read-only in the storefront; product/category changes require an authenticated admin workflow.
+The storefront uses the same-origin `/api` endpoint unless `VITE_API_BASE_URL` is set. For local .NET development, set it to `http://localhost:5000/api` in a root `.env` file; the root `.env.local` can override it for local Worker development (see [.env.example](./.env.example)). It shows a loading state while requesting the API and reports API errors; if the API is unavailable, the storefront uses products saved in this browser without replacing them. When API data is available, catalogue management is read-only in the storefront; product/category changes require an authenticated admin workflow.
 
 The backend needs a SQL Server connection. Configure the connection string in .NET user-secrets or an environment variable; do not put credentials in the React project:
 
@@ -44,6 +44,10 @@ For deployments, use a managed secret store or environment variables such as `Co
 ### Customer orders and admin access
 
 The product order-request flow supports Aerocon panels, Cement Boards, Roofing Sheets, and Elevation Planks at `/order/<product-slug>`; `/cement-board/order` remains an alias for the 12mm board. Requests create no payment intent or charge. Customers continue from the Account popup using their name and 10-digit mobile number; the API issues a customer-role JWT for order creation and tracking. This existing name/mobile flow does not verify phone ownership with OTP, so add phone verification before using it as proof of identity in production.
+
+After a product order request is saved, customers can optionally share its details with the shop on WhatsApp. Set the shop's public international number (digits with country code, no `+`) as `VITE_WHATSAPP_NUMBER` in the root `.env.local` file; the button stays hidden when this setting is empty. This customer-initiated share link is separate from automatic server-side WhatsApp notifications.
+
+For production builds, the root `.env.production` fixes `VITE_API_BASE_URL` to `/api`, and `vite.config.js` rejects a different API URL or a missing WhatsApp shop number. The local `.env.local` configuration is still used by `npm run dev`. GitHub Actions receives the public production number from the repository variable `VITE_WHATSAPP_NUMBER`.
 
 Admin dashboard access requires an active `AdminUsers` database record with role `Admin` and a password hash created by ASP.NET Core's `PasswordHasher<AdminUser>` when using the .NET API. With the Cloudflare Worker, configure the existing `ADMIN_USERNAME` and `ADMIN_PASSWORD` secrets plus a `JWT_SECRET` of at least 32 characters. Admin login returns a signed JWT; order listing and status changes require that token and the Admin role. Never place admin passwords, signing keys, or WhatsApp credentials in `VITE_` variables.
 
@@ -98,7 +102,7 @@ Apply the SQL Server migration `database\whatsapp-notifications-upgrade.sql` to 
 
 To test, configure Meta's test token, Phone Number ID, approved templates and verified admin recipient, then submit a real test order through the API. Check the API/Worker logs and `WhatsAppNotificationLogs` for the provider acceptance result (`Accepted` means Meta accepted the API request; a delivery webhook is not configured, so it does not prove delivery). Automated tests use a mocked HTTP handler; they do not send a live WhatsApp message. Keep all credentials server-side—never put them in a `VITE_` variable, frontend source, or logs.
 
-For Worker deployments, set `JWT_SECRET`, `ADMIN_USERNAME`, and `ADMIN_PASSWORD` with Wrangler secrets. Point `VITE_API_BASE_URL` at the Worker API URL ending in `/api`; local .NET development uses `http://localhost:5000/api`.
+Production Vite builds use the same-origin `/api` route served by the Worker; the build fails if that route or `VITE_WHATSAPP_NUMBER` is missing or misconfigured. The root `.env.production` sets `/api`, while `.env.local` remains available for local development (for example, `http://localhost:8787/api`). The production number is supplied to GitHub Actions through the repository variable `VITE_WHATSAPP_NUMBER`; it is public storefront configuration, not a secret.
 
 ### Run the Worker locally
 
@@ -121,13 +125,44 @@ The Cloudflare deployment uses `worker\wrangler.toml`: it publishes the JavaScri
 
 The GitHub Actions workflow `.github\workflows\deploy-cloudflare.yml` builds the storefront, installs Wrangler in `worker`, and deploys the combined Worker and assets on pushes to `main`. It can also be started manually from the Actions tab, but only for `main`. Before pushing or starting that workflow:
 
-1. In GitHub repository **Settings → Secrets and variables → Actions**, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token must have permission to edit Workers scripts and deploy Worker assets in the account. These are deployment credentials, not WhatsApp credentials.
-2. Confirm the `database_id` in `worker\wrangler.toml` is the production D1 database you intend to keep. The workflow binds it but does not create, replace, or migrate database contents.
-3. Configure runtime values on the Cloudflare Worker named `buildkart-material` (or use `wrangler secret put` from `worker`): `JWT_SECRET`, `ADMIN_USERNAME`, `ADMIN_PASSWORD`, `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ADMIN_NUMBERS`, and the approved WhatsApp template names. Add non-secret `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_DEFAULT_COUNTRY_CODE`, and `WHATSAPP_API_VERSION` as Worker variables. Never put runtime secrets in GitHub workflow YAML or frontend `VITE_` variables.
-4. Apply any outstanding D1 migrations once, before production traffic. Do not run these migration scripts on a database that has already received them.
-5. Disable or disconnect any competing static-only Cloudflare Git deployment for this repository. Leave this GitHub Actions workflow as the single production deploy path.
+1. In GitHub repository **Settings → Secrets and variables → Actions → Variables**, add `VITE_WHATSAPP_NUMBER` with the shop's international number. The workflow injects it into the production frontend bundle. Do not add a `VITE_API_BASE_URL` variable; production must use same-origin `/api`.
+2. In GitHub repository **Settings → Secrets and variables → Actions → Secrets**, add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`. The token needs permission to edit Workers scripts and deploy Worker assets.
+3. Back up the existing production D1 database before applying migrations. Run these commands from `worker` and store the export outside the repository because it contains customer data:
 
-Then push the reviewed changes to `main` or manually run **Deploy BuildKart Worker and storefront** from GitHub Actions. I have not deployed these changes. The Worker environment will expose variables and secrets after the script deployment; setting them before the first deployment may require the existing Cloudflare dashboard UI.
+   ```powershell
+   New-Item -ItemType Directory -Force C:\BuildKartBackups
+   npx wrangler d1 export buildkartdb --remote --output C:\BuildKartBackups\buildkartdb-before-publish.sql
+   ```
+
+4. The current D1 schema is missing the order-request columns and WhatsApp notification log table. From `worker`, apply these scripts once, in order, after the backup:
+
+   ```powershell
+   npx wrangler d1 execute buildkartdb --remote --file=order-requests-upgrade.sql
+   npx wrangler d1 execute buildkartdb --remote --file=whatsapp-notifications-upgrade.sql
+   ```
+
+   Do not repeat an upgrade that has already succeeded. The order-request migration adds `PaymentStatus`, `Thickness`, and `Size`; the WhatsApp migration adds `WhatsAppOptIn` and `WhatsAppNotificationLogs`.
+5. Configure secrets on the Cloudflare Worker named `buildkart-material` (run these from `worker`; Wrangler prompts for each value):
+
+   ```powershell
+   npx wrangler secret put JWT_SECRET
+   npx wrangler secret put ADMIN_USERNAME
+   npx wrangler secret put ADMIN_PASSWORD
+   npx wrangler secret put SYNC_TOKEN
+   ```
+
+   Use a unique `JWT_SECRET` of at least 32 characters. For automatic WhatsApp notifications, also configure `WHATSAPP_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, `WHATSAPP_ADMIN_NUMBERS`, and the approved admin/customer template names. Set `WHATSAPP_TEMPLATE_LANGUAGE`, `WHATSAPP_DEFAULT_COUNTRY_CODE`, and `WHATSAPP_API_VERSION` as Worker variables. Never place server secrets in GitHub workflow YAML or frontend `VITE_` variables.
+6. `worker\src\sync.ps1` now reads pending rows from `buildkart-material` and still writes them to local SQL Server `BuildKartDB`. From `worker`, set the same new `SYNC_TOKEN` locally as `BUILDKART_SYNC_TOKEN` before running the script:
+
+   ```powershell
+   $env:BUILDKART_SYNC_TOKEN = "<same secret configured as Worker SYNC_TOKEN>"
+   .\src\sync.ps1
+   ```
+
+   The old `buildkart-api` Worker is not deleted.
+7. Disable or disconnect any competing static-only Cloudflare Git deployment for this repository. Leave this GitHub Actions workflow as the single production deploy path.
+
+Then push the reviewed changes to `main` or manually run **Deploy BuildKart Worker and storefront** from GitHub Actions. This deploys the Worker and storefront; it does not delete the old Worker or replace D1 data.
 
 To allow a different frontend origin, set `Cors:AllowedOrigins` (for example, `Cors__AllowedOrigins__0` in the environment). Keep this list limited to trusted origins.
 

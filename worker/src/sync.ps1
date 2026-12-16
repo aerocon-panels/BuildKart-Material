@@ -1,6 +1,10 @@
-$api = "https://buildkart-api.saas-agency2021.workers.dev"
-$token = "saas"
+$api = "https://buildkart-material.saas-agency2021.workers.dev"
+$token = $env:BUILDKART_SYNC_TOKEN
 $connStr = "Server=localhost;Database=BuildKartDB;Integrated Security=True;TrustServerCertificate=True"
+
+if ([string]::IsNullOrWhiteSpace($token)) {
+  throw "Set BUILDKART_SYNC_TOKEN to the SYNC_TOKEN configured on the BuildKart Worker."
+}
 
 function Dto($v) {
   if ($null -eq $v -or "$v" -eq "") { return [DBNull]::Value }
