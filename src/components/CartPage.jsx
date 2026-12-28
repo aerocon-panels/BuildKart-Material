@@ -1,5 +1,5 @@
 import { ArrowLeft, Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
-import { money } from '../data.js';
+import { getDiscountedUnitPrice, getMarketUnitPrice, money } from '../data.js';
 
 export default function CartPage({ cart, onQuantity, onRemove, subtotal, total, onContinueShopping, onCheckout }) {
   return (
@@ -27,7 +27,7 @@ export default function CartPage({ cart, onQuantity, onRemove, subtotal, total, 
           <div className="standalone-cart-items">
             {cart.map(({ product, quantity }) => {
               const priceOnRequest = product.priceAvailable === false;
-              const itemSubtotal = quantity * product.coverage * product.rate;
+              const itemSubtotal = quantity * getDiscountedUnitPrice(product);
 
               return (
                 <article className="standalone-cart-item" key={product.id}>
@@ -37,7 +37,8 @@ export default function CartPage({ cart, onQuantity, onRemove, subtotal, total, 
                   <div className="standalone-cart-product">
                     <h2>{product.name}</h2>
                     <p>{product.thickness ? `Thickness: ${product.thickness} · ` : ''}{product.spec}</p>
-                    <span>{priceOnRequest ? 'Price on Request' : `${money(product.coverage * product.rate)} / item`}</span>
+                    <span>{priceOnRequest ? 'Price on Request' : `${money(getDiscountedUnitPrice(product))} / unit`}</span>
+                    {!priceOnRequest && <del className="market-price">{money(getMarketUnitPrice(product))}</del>}
                   </div>
                   <div className="standalone-cart-quantity">
                     <span>Quantity</span>

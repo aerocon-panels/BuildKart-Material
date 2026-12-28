@@ -5,6 +5,21 @@ export const CATEGORIES = [
   'Elevation Planks',
 ];
 
+export const UNIT_DISCOUNT_RATE = 0.30;
+
+export function getMarketUnitPrice(product) {
+  const marketPrice = Number(product?.marketPrice ?? product?.rate);
+  return Number.isFinite(marketPrice) ? marketPrice : 0;
+}
+
+export function getDiscountedUnitPrice(product) {
+  return roundMoney(getMarketUnitPrice(product) * (1 - UNIT_DISCOUNT_RATE));
+}
+
+export function roundMoney(value) {
+  return Math.round((Number(value) || 0) * 100) / 100;
+}
+
 export const BISON_BOARDS_CATEGORY_PATH = '/categories/bison-cement-bonded-particle-boards';
 
 // Max number of Bison Board products shown (parent + variants).
@@ -14,10 +29,12 @@ const MAX_BISON_PRODUCTS = 6;
 export const INITIAL_PRODUCTS = [
   {
     id: 'aerocon-sandwich-panel',
+    sku: 'AEROCON-SANDWICH-75-8FT',
+    isStorefrontPrimary: true,
     name: 'Aerocon Sandwich Partition Panels',
     category: 'Aerocon Panels',
     spec: '75mm Thickness • 8ft x 2ft • Tongue & Groove',
-    rate: 85,
+    rate: 1360,
     coverage: 16,
     description: 'Lightweight sandwich panel with core of aerated concrete. Fast installation, fire resistant, and sound insulating.',
     tone: 'sand',
@@ -28,10 +45,11 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'bison-cement-board',
+    sku: 'BISON-CEMENT-12',
     name: 'Cement Fiber Board',
     category: 'Bison Boards',
     spec: '12mm Heavy Grade • 8ft x 4ft Sheet',
-    rate: 44,
+    rate: 1408,
     coverage: 32,
     description: 'High-density cement board combining the strength of cement with the workability of wood. Termite and weather proof.',
     tone: 'stone',
@@ -42,10 +60,11 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'bison-cement-board-6mm',
+    sku: 'BISON-CEMENT-6',
     name: 'Cement Fiber Board - 6mm',
     category: 'Bison Boards',
     spec: '6mm Standard Grade • 8ft x 4ft Sheet',
-    rate: 32,
+    rate: 1024,
     coverage: 32,
     description: 'Lightweight cement-bonded board for interior partitions, wall linings, and general-purpose building applications.',
     tone: 'stone',
@@ -53,10 +72,11 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'bison-cement-board-8mm',
+    sku: 'BISON-CEMENT-8',
     name: 'Cement Fiber Board - 8mm',
     category: 'Bison Boards',
     spec: '8mm General Grade • 8ft x 4ft Sheet',
-    rate: 38,
+    rate: 1216,
     coverage: 32,
     description: 'Versatile cement board for durable interior walls, ceilings, and partition work in residential and commercial spaces.',
     tone: 'stone',
@@ -64,10 +84,11 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'bison-cement-board-10mm',
+    sku: 'BISON-CEMENT-10',
     name: 'Cement Fiber Board - 10mm',
     category: 'Bison Boards',
     spec: '10mm General Grade • 8ft x 4ft Sheet',
-    rate: 41,
+    rate: 1312,
     coverage: 32,
     description: 'Balanced cement-bonded board for ceilings, wall linings, and partitions where extra strength over 8mm is needed.',
     tone: 'stone',
@@ -75,10 +96,11 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'bison-cement-board-12mm',
+    sku: 'BISON-CEMENT-12',
     name: 'Cement Fiber Board - 12mm',
     category: 'Bison Boards',
     spec: '12mm Heavy Grade • 8ft x 4ft Sheet',
-    rate: 52,
+    rate: 1664,
     coverage: 32,
     description: 'Thicker cement-bonded board for applications that need a sturdy, durable sheet with reliable moisture resistance.',
     tone: 'stone',
@@ -86,10 +108,11 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'bison-cement-board-18mm',
+    sku: 'BISON-CEMENT-18',
     name: 'Cement Fiber Board - 18mm',
     category: 'Bison Boards',
     spec: '18mm Extra Heavy Grade • 8ft x 4ft Sheet',
-    rate: 58,
+    rate: 1856,
     coverage: 32,
     description: 'Extra-thick cement-bonded board for robust partitions and building applications requiring a heavier sheet.',
     tone: 'stone',
@@ -97,10 +120,11 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'colour-coated-roofing-sheet',
+    sku: 'ROOFING-COLOUR-045',
     name: 'Color Coated Corrugated Roofing Sheets',
     category: 'Roofing Sheets',
     spec: '0.45mm TCT • 10ft Length x 3.25ft Profile',
-    rate: 49,
+    rate: 1592.5,
     coverage: 32.5,
     description: 'Premium galvalume/pre-painted steel trapezoidal roof profiles. Corrosion resistant with high heat reflection.',
     tone: 'roof',
@@ -111,10 +135,11 @@ export const INITIAL_PRODUCTS = [
   },
   {
     id: 'exterior-elevation-plank',
+    sku: 'ELEVATION-PLANK-8FT',
     name: 'Fiber Cement Exterior Elevation Planks',
     category: 'Elevation Planks',
     spec: '8mm Wood Grain Texture • 8ft x 6in Plank',
-    rate: 68,
+    rate: 272,
     coverage: 4,
     description: 'Architectural exterior facade cladding with realistic natural cedar grain. Highly durable against rain, UV, and heat.',
     tone: 'wood',
@@ -124,6 +149,58 @@ export const INITIAL_PRODUCTS = [
     reviewCount: 41,
   },
 ];
+
+function getThicknessFromSpecification(specification) {
+  return String(specification || '').match(/(?:^|\D)(\d+(?:\.\d+)?)\s*mm\b/i)?.[1] || null;
+}
+
+function matchesThicknessSku(sku, thickness) {
+  if (!thickness) return false;
+  const escapedThickness = thickness.replace('.', '\\.');
+  return new RegExp(`(?:^|\\D)${escapedThickness}(?:mm)?(?:\\D|$)`, 'i').test(sku);
+}
+
+export function mergeCatalogPrices(localProducts, databaseProducts) {
+  const usedDatabaseIds = new Set();
+  const reservedDatabaseIds = new Set(localProducts.flatMap((localProduct) => {
+    if (!localProduct.sku) return [];
+    const databaseProduct = databaseProducts.find(
+      (product) => product.sku?.toLowerCase() === localProduct.sku.toLowerCase(),
+    );
+    return databaseProduct ? [String(databaseProduct.id)] : [];
+  }));
+
+  return localProducts.map((localProduct) => {
+    let databaseProduct = localProduct.sku
+      ? databaseProducts.find((product) => product.sku?.toLowerCase() === localProduct.sku.toLowerCase())
+      : null;
+
+    if (!databaseProduct && localProduct.category === 'Bison Boards') {
+      const thickness = getThicknessFromSpecification(localProduct.spec);
+      const candidates = databaseProducts.filter((product) => (
+        !usedDatabaseIds.has(String(product.id))
+        && !reservedDatabaseIds.has(String(product.id))
+        && /bison|cement/i.test(product.sku || '')
+        && matchesThicknessSku(product.sku, thickness)
+      ));
+      if (candidates.length === 1) [databaseProduct] = candidates;
+    }
+
+    if (databaseProduct) usedDatabaseIds.add(String(databaseProduct.id));
+
+    return {
+      ...localProduct,
+      id: databaseProduct?.id ?? localProduct.id,
+      sku: localProduct.sku || databaseProduct?.sku,
+      rate: databaseProduct ? Number(databaseProduct.unitPrice) : null,
+      unitPrice: databaseProduct?.unitPrice ?? null,
+      unitOfMeasure: databaseProduct?.unitOfMeasure ?? 'unit',
+      priceAvailable: Boolean(databaseProduct?.isActive && Number(databaseProduct.unitPrice) > 0),
+      databaseProductAvailable: Boolean(databaseProduct),
+      databaseProductActive: databaseProduct?.isActive === true,
+    };
+  });
+}
 
 export function restoreAeroconDefaultRate(products) {
   return products.map((product) => (
@@ -136,14 +213,18 @@ export function restoreAeroconDefaultRate(products) {
 export function ensureBisonBoardProducts(products) {
   const seenIds = new Set();
   const seenNames = new Set();
+  const seenSkus = new Set();
   const uniqueProducts = products.filter((product) => {
     if (product.category !== 'Bison Boards') return true;
 
     const id = product.id === undefined ? '' : String(product.id);
     const name = product.name?.trim().toLowerCase() || '';
-    if ((id && seenIds.has(id)) || (name && seenNames.has(name))) return false;
+    const sku = product.sku?.trim().toLowerCase() || '';
+    const sharedSkuDifferentProduct = Boolean(sku && seenSkus.has(sku) && name && !seenNames.has(name));
+    if ((id && seenIds.has(id) && !sharedSkuDifferentProduct) || (name && seenNames.has(name))) return false;
     if (id) seenIds.add(id);
     if (name) seenNames.add(name);
+    if (sku) seenSkus.add(sku);
     return true;
   });
   const bisonProducts = uniqueProducts.filter((product) => product.category === 'Bison Boards');

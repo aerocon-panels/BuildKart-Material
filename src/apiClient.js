@@ -74,21 +74,9 @@ export function updateOrderStatus(orderId, status) {
   return sendJson(`orders/${encodeURIComponent(orderId)}/status`, status, 'PUT');
 }
 
-export async function loadProductImages(signal) {
-  return request('product-images', { signal });
-}
-
 export async function loadCatalog(signal) {
-  const [categoryRows, productRows] = await Promise.all([
-    request('categories', { signal }),
-    request('products', { signal }),
-  ]);
+  const productRows = await request('products', { signal });
   return {
-    categories: categoryRows.filter((category) => category.isActive).map((category) => category.name),
-    products: productRows.map((product) => ({
-      ...product,
-      category: product.categoryName,
-      price: product.unitPrice,
-    })),
+    products: productRows,
   };
 }

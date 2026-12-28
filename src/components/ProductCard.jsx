@@ -1,5 +1,5 @@
 import { Calculator, CreditCard, Pencil, Plus, Trash2 } from 'lucide-react';
-import { money } from '../data.js';
+import { getDiscountedUnitPrice, getMarketUnitPrice, money } from '../data.js';
 
 const FALLBACK_IMAGES = {
   'Aerocon Panels': '/product-images/aerocon-sandwich-panel.jpeg',
@@ -25,7 +25,11 @@ export default function ProductCard({
   showPricePerSqFt = false,
 }) {
   const priceAvailable = product.priceAvailable !== false;
+  const databaseProductUnavailable = product.databaseProductAvailable === false
+    || product.databaseProductActive === false;
   const title = cardTitle || product.name;
+  const marketUnitPrice = getMarketUnitPrice(product);
+  const discountedUnitPrice = getDiscountedUnitPrice(product);
   const image = product.image
     || FALLBACK_IMAGES[product.category]
     || '/product-images/aerocon-sandwich-panel.jpeg';
@@ -95,23 +99,35 @@ export default function ProductCard({
                 ? showPricePerSqFt
                   ? (
                     <>
-                      <small>Standard Rate</small>
-                      {money(product.rate)}<span>/sq ft</span>
-                      <small className="aerocon-piece-price">Per piece: {money(product.rate * product.coverage)}</small>
+                      <small>30% Discounted Price</small>
+                      <span className="discounted-price">{money(discountedUnitPrice)}<span>/unit</span></span>
+                      <span className="old-price">M.R.P. <del>{money(marketUnitPrice)}</del></span>
                     </>
                   )
-                  : <><small>Standard Rate</small>{money(product.rate * product.coverage)}</>
-                : <><small>Standard Rate</small>{money(product.rate)}<span>/sq ft</span></>
-              : <><small>Standard Rate</small><span className="price-unavailable">Price on Request</span></>}
+                  : (
+                    <>
+                      <small>30% Discounted Price</small>
+                      <span className="discounted-price">{money(discountedUnitPrice)}<span>/unit</span></span>
+                      <span className="old-price">M.R.P. <del>{money(marketUnitPrice)}</del></span>
+                    </>
+                  )
+                : (
+                  <>
+                    <small>30% Discounted Price</small>
+                    <span className="discounted-price">{money(discountedUnitPrice)}<span>/unit</span></span>
+                    <span className="old-price">M.R.P. <del>{money(marketUnitPrice)}</del></span>
+                  </>
+                )
+              : <><small>Unit Price</small><span className="price-unavailable">Request price</span></>}
           </div>
           <div className="product-actions">
-            <button type="button" className="button button-soft button-small" onClick={() => onAdd(product)}>
+            <button type="button" className="button button-soft button-small" disabled={databaseProductUnavailable} onClick={() => onAdd(product)}>
               <Plus size={16} /> Add
             </button>
-            <button type="button" className="button button-pay button-small" onClick={() => onPay(product)}>
+            <button type="button" className="button button-pay button-small" disabled={databaseProductUnavailable || !priceAvailable} onClick={() => onPay(product)}>
               <CreditCard size={14} /> Pay
             </button>
-            <button type="button" className="button button-primary button-small" onClick={() => onOrderRequest(product)}>
+            <button type="button" className="button button-primary button-small" disabled={databaseProductUnavailable} onClick={() => onOrderRequest(product)}>
               Order
             </button>
           </div>

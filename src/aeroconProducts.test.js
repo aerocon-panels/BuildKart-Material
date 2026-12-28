@@ -17,7 +17,7 @@ test('exposes exactly the two requested Aerocon variants', () => {
     name: 'Aerocon Sandwich Partition Panels',
     category: 'Aerocon Panels',
     spec: '75mm Thickness • 8ft x 2ft',
-    rate: 85,
+    rate: 1360,
     coverage: 16,
   }]);
 
@@ -27,13 +27,13 @@ test('exposes exactly the two requested Aerocon variants', () => {
     'Aerocon Sandwich Partition Panel – 50mm',
   ]);
   assert.equal(variants[0].priceAvailable, true);
-  assert.equal(variants[0].rate * variants[0].coverage, 1680);
+  assert.equal(variants[0].rate, 1360);
   assert.notEqual(variants[0].id, 'existing-75mm-panel');
   assert.equal(variants[1].priceAvailable, true);
   assert.equal(variants[1].image, '/product-images/50mm/aerocon-50mm.png');
   assert.equal(variants[1].dimensions, '8ft × 2ft');
   assert.equal(variants[1].coverage, 16);
-  assert.equal(variants[1].rate * variants[1].coverage, 1360);
+  assert.equal(variants[1].rate, 1360);
   assert.equal(
     variants[1].description,
     'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
@@ -53,7 +53,7 @@ test('exposes three independently priced 75mm panel sizes', () => {
     'Aerocon Sandwich Partition Panel – 9ft',
     'Aerocon Sandwich Partition Panel – 10ft',
   ]);
-  assert.deepEqual(variants.map(({ dimensions, coverage, rate }) => [dimensions, coverage, rate * coverage]), [
+  assert.deepEqual(variants.map(({ dimensions, coverage, rate }) => [dimensions, coverage, rate]), [
     ['8ft × 2ft', 16, 1360],
     ['9ft × 2ft', 18, 1530],
     ['10ft × 2ft', 20, 1700],
@@ -75,7 +75,7 @@ test('exposes three independently priced 50mm panel sizes', () => {
     'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
   );
   assert.equal(variants.length, 3);
-  assert.deepEqual(variants.map(({ dimensions, coverage, rate }) => [dimensions, coverage, rate * coverage]), [
+  assert.deepEqual(variants.map(({ dimensions, coverage, rate }) => [dimensions, coverage, rate]), [
     ['8ft × 2ft', 16, 1360],
     ['9ft × 2ft', 18, 1530],
     ['10ft × 2ft', 20, 1700],
@@ -85,40 +85,25 @@ test('exposes three independently priced 50mm panel sizes', () => {
   assert.ok(variants.every(isAeroconSizeVariant));
 });
 
-test('uses active database image URLs for matching Aerocon image keys', () => {
-  const imageUrl = '/product-images/75mm/uploaded-8ft.png';
-  const variants = getAerocon75Variants([], [{
-    image: 'aerocon-sandwich-partition-panel-75mm-8ft',
-    thickness: '75mm',
-    sizeLabel: '8ft',
-    imageUrl,
-    isActive: true,
-  }]);
+test('uses bundled image assets and database pricing in production mode', () => {
+  const variants = getAerocon75Variants([
+    { id: 9, sku: 'AEROCON-SANDWICH-75-8FT', rate: 1500, isActive: true },
+  ], true);
 
-  assert.equal(variants[0].image, imageUrl);
-  assert.equal(variants[1].image, '/product-images/75mm/aerocon-75mm.png');
+  const eightFootVariant = variants.find((variant) => variant.sku === 'AEROCON-SANDWICH-75-8FT');
+  const tenFootVariant = variants.find((variant) => variant.sku === 'AEROCON-SANDWICH-75-10FT');
+
+  assert.equal(eightFootVariant.image, '/product-images/75mm/aerocon-75mm.png');
+  assert.equal(eightFootVariant.rate, 1500);
+  assert.equal(tenFootVariant.rate, null);
+  assert.equal(tenFootVariant.priceAvailable, false);
 });
 
-test('uses database image URLs on the Aerocon thickness cards', () => {
-  const variants = getAeroconVariants([], [
-    {
-      image: 'aerocon-sandwich-partition-panel-75mm',
-      thickness: '75mm',
-      imageUrl: '/product-images/75mm/uploaded-75mm.png',
-      isActive: true,
-    },
-    {
-      image: 'aerocon-sandwich-partition-panel-50mm',
-      thickness: '50mm',
-      imageUrl: '/product-images/50mm/uploaded-50mm.png',
-      isActive: true,
-    },
-  ]);
+test('does not use bundled Aerocon prices when the production database has no matching price', () => {
+  const variants = getAerocon75Variants([], true);
 
-  assert.deepEqual(variants.map(({ image }) => image), [
-    '/product-images/75mm/uploaded-75mm.png',
-    '/product-images/50mm/uploaded-50mm.png',
-  ]);
+  assert.ok(variants.every((variant) => variant.rate === null));
+  assert.ok(variants.every((variant) => variant.priceAvailable === false));
 });
 
 test('uses supplied 75mm size data and the catalog price for the 50mm variant', () => {
@@ -128,7 +113,7 @@ test('uses supplied 75mm size data and the catalog price for the 50mm variant', 
       name: 'Aerocon Sandwich Panel',
       category: 'Aerocon Panels',
       spec: '50mm - 8ft x 2ft',
-      rate: 85,
+      rate: 1360,
       coverage: 16,
       image: '/product-images/material-1.jpg',
       description: 'Lightweight insulated panel for partitions and exterior walls.',
@@ -138,7 +123,7 @@ test('uses supplied 75mm size data and the catalog price for the 50mm variant', 
   assert.equal(variants[0].priceAvailable, true);
   assert.equal(variants[1].priceAvailable, true);
   assert.equal(variants[1].id, 42);
-  assert.equal(variants[1].rate * variants[1].coverage, 1360);
+  assert.equal(variants[1].rate, 1360);
 });
 
 test('uses catalog price and IDs for each exact Aerocon size SKU', () => {
@@ -148,16 +133,16 @@ test('uses catalog price and IDs for each exact Aerocon size SKU', () => {
     name: variant.name,
     category: 'Aerocon Panels',
     spec: `75mm - ${variant.dimensions.replace('×', 'x')}`,
-    rate: 85,
+    rate: variant.price,
     coverage: variant.coverage,
     image: '/product-images/material-1.jpg',
   }));
   const variants = getAerocon75Variants(products);
 
-  assert.deepEqual(variants.map(({ id, rate, coverage }) => [id, rate * coverage]), [
-    [10, 1360],
+  assert.deepEqual(variants.map(({ id, rate, coverage }) => [id, rate]), [
+    [12, 1360],
     [11, 1530],
-    [12, 1700],
+    [10, 1700],
   ]);
   assert.ok(variants.every(({ image }) => image === '/product-images/75mm/aerocon-75mm.png'));
 });
@@ -169,13 +154,17 @@ test('maps previously saved 1.75mm SKUs to their 75mm variants', () => {
     name: variant.name,
     category: 'Aerocon Panels',
     spec: `75mm - ${variant.dimensions.replace('×', 'x')}`,
-    rate: 85,
+    rate: variant.price,
     coverage: variant.coverage,
   }));
   const variants = getAerocon75Variants(products);
 
-  assert.deepEqual(variants.map(({ sku }) => sku), AEROCON_75_VARIANTS.map(({ sku }) => sku));
-  assert.deepEqual(variants.map(({ id }) => id), [20, 21, 22]);
+  assert.deepEqual(variants.map(({ sku }) => sku), [
+    'AEROCON-SANDWICH-75-8FT',
+    'AEROCON-SANDWICH-75-9FT',
+    'AEROCON-SANDWICH-75-10FT',
+  ]);
+  assert.deepEqual(variants.map(({ id }) => id), [22, 21, 20]);
   assert.ok(isAeroconSizeVariant({ sku: 'AEROCON-SANDWICH-175-8FT' }));
 });
 

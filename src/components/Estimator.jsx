@@ -1,12 +1,12 @@
 import { Calculator, Package } from 'lucide-react';
-import { money } from '../data.js';
+import { getDiscountedUnitPrice, getMarketUnitPrice, money } from '../data.js';
 
 export default function Estimator({ products, selectedId, onSelect, length, onLength, width, onWidth, wastage, onWastage, onAdd }) {
   const selected = products.find((product) => String(product.id) === String(selectedId)) || products[0];
   const area = Math.max(0, (Number(length) || 0) * (Number(width) || 0));
   const adjustedArea = area * (1 + wastage / 100);
   const quantity = selected ? Math.ceil(adjustedArea / Math.max(selected.coverage, 0.1)) : 0;
-  const estimate = selected ? quantity * selected.coverage * selected.rate : 0;
+  const estimate = selected ? quantity * getDiscountedUnitPrice(selected) : 0;
 
   return (
     <section className="section estimator-section" id="estimator">
@@ -43,7 +43,9 @@ export default function Estimator({ products, selectedId, onSelect, length, onLe
               ))}
             </div>
           </fieldset>
-          <p className="muted-note">Coverage: {selected?.coverage || 0} sq ft / piece · Rate: {money(selected?.rate || 0)} / sq ft</p>
+          <p className="muted-note">
+            Coverage: {selected?.coverage || 0} sq ft / unit · Market price: {money(getMarketUnitPrice(selected))} / unit · Price: {money(getDiscountedUnitPrice(selected))} / unit
+          </p>
         </div>
         <div className="estimate-result">
           <span className="result-label">ESTIMATED REQUIREMENT</span>

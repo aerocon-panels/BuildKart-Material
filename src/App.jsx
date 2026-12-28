@@ -5,7 +5,6 @@ import CartPage from './components/CartPage.jsx';
 import Estimator from './components/Estimator.jsx';
 import PaymentDialog from './components/PaymentDialog.jsx';
 import ProductCard from './components/ProductCard.jsx';
-import ProductImageAdmin from './components/ProductImageAdmin.jsx';
 import ProductForm from './components/ProductForm.jsx';
 import SettingsDialog from './components/SettingsDialog.jsx';
 import SignupDialog from './components/SignupDialog.jsx';
@@ -27,13 +26,16 @@ import {
   CATEGORIES,
   DEFAULT_SETTINGS,
   ensureBisonBoardProducts,
+  getDiscountedUnitPrice,
+  getMarketUnitPrice,
   INITIAL_PRODUCTS,
+  mergeCatalogPrices,
   money,
   readStorage,
   restoreAeroconDefaultRate,
   writeStorage,
 } from './data.js';
-import { createOrderRequest, loadCatalog, loadProductImages, signUpCustomer } from './apiClient.js';
+import { createOrderRequest, loadCatalog, signUpCustomer } from './apiClient.js';
 import { orderProductDetails, orderProductSlug } from './orderProducts.js';
 
 const CUSTOMER_DEFAULTS = { name: '', phone: '', project: '', address: '', pin: '' };
@@ -53,12 +55,13 @@ function formatStorePhone(phone) {
 
 function App() {
   const [products, setProducts] = useState(() => ensureBisonBoardProducts(
-    restoreAeroconDefaultRate(readStorage('bk_products', INITIAL_PRODUCTS)),
+    import.meta.env.PROD
+      ? mergeCatalogPrices(INITIAL_PRODUCTS, [])
+      : restoreAeroconDefaultRate(readStorage('bk_products', INITIAL_PRODUCTS)),
   ));
-  const [productImages, setProductImages] = useState([]);
-  const [productImagesError, setProductImagesError] = useState('');
+  const [databaseProducts, setDatabaseProducts] = useState([]);
   const [currentPath, setCurrentPath] = useState(() => window.location.pathname);
-  const [categories, setCategories] = useState(CATEGORIES);
+  const categories = CATEGORIES;
   const [catalogMode, setCatalogMode] = useState('loading');
   const [cart, setCart] = useState(() => readStorage('bk_cart', []));
   const [settings, setSettings] = useState(() => ({
@@ -90,16 +93,16 @@ function App() {
   const [wastage, setWastage] = useState(5);
   const [advance, setAdvance] = useState(10);
   const aeroconVariants = useMemo(
-    () => getAeroconVariants(products, productImages),
-    [products, productImages],
+    () => getAeroconVariants(catalogMode === 'local' ? products : databaseProducts, catalogMode !== 'local'),
+    [products, databaseProducts, catalogMode],
   );
   const aerocon75Variants = useMemo(
-    () => getAerocon75Variants(products, productImages),
-    [products, productImages],
+    () => getAerocon75Variants(catalogMode === 'local' ? products : databaseProducts, catalogMode !== 'local'),
+    [products, databaseProducts, catalogMode],
   );
   const aerocon50Variants = useMemo(
-    () => getAerocon50Variants(products, productImages),
-    [products, productImages],
+    () => getAerocon50Variants(catalogMode === 'local' ? products : databaseProducts, catalogMode !== 'local'),
+    [products, databaseProducts, catalogMode],
   );
   const aeroconRoute = getAeroconRoute(currentPath);
   const isBisonCategoryRoute = currentPath === BISON_BOARDS_CATEGORY_PATH;
@@ -165,23 +168,28 @@ function App() {
     const controller = new AbortController();
     loadCatalog(controller.signal)
       .then((catalog) => {
-        setProducts(ensureBisonBoardProducts(catalog.products));
-        setCategories(catalog.categories);
-        setSelectedId(catalog.products.find((product) => !isAeroconSizeVariant(product))?.id || '');
-        const catalogVariants = getAeroconVariants(catalog.products);
-        const catalog75Variants = getAerocon75Variants(catalog.products);
-        const catalog50Variants = getAerocon50Variants(catalog.products);
+        const mergedProducts = mergeCatalogPrices(INITIAL_PRODUCTS, catalog.products);
+        setDatabaseProducts(catalog.products);
+        setProducts(ensureBisonBoardProducts(mergedProducts));
+        setSelectedId(mergedProducts[0]?.id || '');
+        const catalogVariants = getAeroconVariants(catalog.products, true);
+        const catalog75Variants = getAerocon75Variants(catalog.products, true);
+        const catalog50Variants = getAerocon50Variants(catalog.products, true);
         const catalogSizeVariants = [...catalog75Variants, ...catalog50Variants];
         setCart((current) => current.reduce((merged, item) => {
-          const currentVariant = item.product.category !== 'Aerocon Panels'
-            ? null
-            : isAeroconSizeVariant(item.product)
+          const currentVariant = item.product.category === 'Aerocon Panels'
+            ? (isAeroconSizeVariant(item.product)
               ? catalogSizeVariants.find((variant) => (
                 variant.sku === item.product.sku
                 || variant.sku.replace('-75-', '-175-') === item.product.sku
               ))
-              : catalogVariants.find((variant) => variant.thickness === item.product.thickness && variant.priceAvailable);
-          const product = currentVariant || item.product;
+              : catalogVariants.find((variant) => variant.thickness === item.product.thickness && variant.priceAvailable))
+            : null;
+          const databaseProduct = mergedProducts.find((product) => (
+            (item.product.sku && product.sku === item.product.sku)
+            || product.id === item.product.id
+          ));
+          const product = currentVariant || databaseProduct || item.product;
           const existing = merged.find((entry) => entry.product.id === product.id);
           if (existing) {
             existing.quantity += item.quantity;
@@ -195,47 +203,17 @@ function App() {
       .catch((error) => {
         if (error.name === 'AbortError') return;
         console.error('Unable to load the BuildKart API catalogue.', error);
-        setCatalogMode('local');
+        if (import.meta.env.PROD) {
+          setDatabaseProducts([]);
+          setProducts(ensureBisonBoardProducts(mergeCatalogPrices(INITIAL_PRODUCTS, [])));
+          setCatalogMode('error');
+        } else {
+          setCatalogMode('local');
+        }
       });
 
     return () => controller.abort();
   }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    loadProductImages(controller.signal)
-      .then((images) => {
-        setProductImages(images);
-        setProductImagesError('');
-      })
-      .catch((error) => {
-        if (error.name === 'AbortError') return;
-        console.error('Unable to load product images.', error);
-        setProductImagesError(error.message);
-      });
-
-    return () => controller.abort();
-  }, []);
-
-  async function refreshProductImages(uploadedImage) {
-    setProductImages((current) => [
-      uploadedImage,
-      ...current.filter((image) => !(
-        image.image === uploadedImage.image
-        && image.thickness === uploadedImage.thickness
-        && image.sizeLabel === uploadedImage.sizeLabel
-      )),
-    ]);
-
-    try {
-      const images = await loadProductImages();
-      setProductImages(images);
-      setProductImagesError('');
-    } catch (error) {
-      setProductImagesError(error.message);
-      throw error;
-    }
-  }
 
   useEffect(() => {
     if (catalogMode === 'local' && !writeStorage('bk_products', products)) {
@@ -252,7 +230,10 @@ function App() {
   }, [settings]);
 
   const storeProducts = useMemo(
-    () => products.filter((product) => !isAeroconSizeVariant(product) && !product.isBisonVariant),
+    () => products.filter((product) => (
+      (product.isStorefrontPrimary || !isAeroconSizeVariant(product))
+      && !product.isBisonVariant
+    )),
     [products],
   );
   const estimatorProducts = useMemo(
@@ -291,8 +272,8 @@ function App() {
       const searchMatches = `${product.name} ${product.category} ${product.spec} ${product.description}`.toLowerCase().includes(query);
       return categoryMatches && searchMatches;
     });
-    if (sort === 'price-low') result.sort((first, second) => first.rate - second.rate);
-    if (sort === 'price-high') result.sort((first, second) => second.rate - first.rate);
+    if (sort === 'price-low') result.sort((first, second) => getDiscountedUnitPrice(first) - getDiscountedUnitPrice(second));
+    if (sort === 'price-high') result.sort((first, second) => getDiscountedUnitPrice(second) - getDiscountedUnitPrice(first));
     return result;
   }, [storeProducts, category, search, sort]);
 
@@ -305,7 +286,7 @@ function App() {
   const subtotal = cart.reduce((sum, item) => (
     item.product.priceAvailable === false
       ? sum
-      : sum + item.quantity * item.product.rate * item.product.coverage
+      : sum + item.quantity * getDiscountedUnitPrice(item.product)
   ), 0);
   const units = cart.reduce((sum, item) => sum + item.quantity, 0);
   const discount = units >= 50 ? 0.1 : units >= 25 ? 0.05 : 0;
@@ -426,7 +407,7 @@ function App() {
 
   function quoteMessage() {
     const lines = cart.map(({ product, quantity }) => (
-      `• ${product.name}${product.thickness ? ` (${product.thickness})` : ''} — ${quantity} pcs — ${product.priceAvailable === false ? 'Price on Request' : money(quantity * product.coverage * product.rate)}`
+      `• ${product.name}${product.thickness ? ` (${product.thickness})` : ''} — ${quantity} units — ${product.priceAvailable === false ? 'Price on Request' : `${money(getDiscountedUnitPrice(product))} / unit — ${money(quantity * getDiscountedUnitPrice(product))}`}`
     ));
     return [
       `${settings.storeName.toUpperCase()} — MATERIAL QUOTATION`,
@@ -482,7 +463,7 @@ function App() {
       if (settings.gstin) addText(`GSTIN: ${settings.gstin}`);
       y += 3;
       cart.forEach(({ product, quantity }) => {
-        addText(`${product.name}${product.thickness ? ` (${product.thickness})` : ''} — ${quantity} pcs — ${product.priceAvailable === false ? 'Price on Request' : `${product.coverage} sq ft — ${money(quantity * product.coverage * product.rate)}`}`);
+        addText(`${product.name}${product.thickness ? ` (${product.thickness})` : ''} — ${quantity} units — ${product.priceAvailable === false ? 'Price on Request' : `${money(getDiscountedUnitPrice(product))} / unit (market ${money(getMarketUnitPrice(product))}) — ${money(quantity * getDiscountedUnitPrice(product))}`}`);
       });
       y += 3;
       addText(`Materials subtotal${hasPriceOnRequest ? ' (priced items only)' : ''}: ${money(subtotal)}`);
@@ -677,7 +658,8 @@ function App() {
               </select>
             </label>
           </div>
-          {catalogMode === 'loading' && <p className="catalogue-status" role="status">Loading products and categories…</p>}
+          {catalogMode === 'loading' && <p className="catalogue-status" role="status">Loading products and prices…</p>}
+          {catalogMode === 'error' && <p className="catalogue-status" role="alert">Product prices could not be loaded. Please try again later.</p>}
           {catalogMode === 'api' && products.length === 0 && (
             <p className="catalogue-status" role="status">No products are available in the database yet.</p>
           )}
@@ -781,12 +763,6 @@ function App() {
                 Prices and availability are confirmed by the store after your request.
               </p>
             )}
-            <ProductImageAdmin
-              defaultImage="aerocon-sandwich-partition-panel-75mm"
-              defaultThickness="75mm"
-              loadError={productImagesError}
-              onUploaded={refreshProductImages}
-            />
           </section>
         )}
 
@@ -852,8 +828,9 @@ function App() {
                 <p className="aerocon-detail-thickness">Thickness: {selectedAeroconSizeVariant.thickness}</p>
                 <div className="aerocon-detail-purchase">
                   <div className="aerocon-detail-price">
-                    <small>Price per piece</small>
-                    <strong>{money(selectedAeroconSizeVariant.rate * selectedAeroconSizeVariant.coverage)}</strong>
+                    <small>30% Discounted Price</small>
+                    <strong>{money(getDiscountedUnitPrice(selectedAeroconSizeVariant))}<span>/unit</span></strong>
+                    <span className="old-price">M.R.P. <del>{money(getMarketUnitPrice(selectedAeroconSizeVariant))}</del></span>
                     <span>{selectedAeroconSizeVariant.dimensions} · {selectedAeroconSizeVariant.coverage} SFT</span>
                   </div>
                   <div className="aerocon-detail-actions">
@@ -903,8 +880,9 @@ function App() {
                 <div className="aerocon-detail-purchase">
                   {selectedAeroconVariant.priceAvailable ? (
                     <div className="aerocon-detail-price">
-                      <small>Price per piece</small>
-                      <strong>{money(selectedAeroconVariant.rate * selectedAeroconVariant.coverage)}</strong>
+                      <small>30% Discounted Price</small>
+                      <strong>{money(getDiscountedUnitPrice(selectedAeroconVariant))}<span>/unit</span></strong>
+                      <span className="old-price">M.R.P. <del>{money(getMarketUnitPrice(selectedAeroconVariant))}</del></span>
                       <span>{selectedAeroconVariant.spec}</span>
                     </div>
                   ) : (

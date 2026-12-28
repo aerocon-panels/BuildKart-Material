@@ -8,7 +8,7 @@ export const AEROCON_VARIANTS = [
     sku: 'AEROCON-SANDWICH-75-8FT',
     image: '/product-images/75mm/aerocon-75mm.png',
     coverage: 16,
-    rate: 131.25,
+    rate: 1360,
   },
   {
     slug: 'aerocon-sandwich-partition-panel-50mm',
@@ -18,7 +18,7 @@ export const AEROCON_VARIANTS = [
     image: '/product-images/50mm/aerocon-50mm.png',
     dimensions: '8ft × 2ft',
     coverage: 16,
-    rate: 106.25,
+    rate: 1360,
     description: 'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
   },
 ];
@@ -113,32 +113,34 @@ function hasDimensions(product, dimensions) {
   return new RegExp(`(^|[^\\d])${length}\\s*ft\\s*[×x]\\s*2\\s*ft\\b`, 'i').test(searchText);
 }
 
-function findAeroconVariantSource(products, sku, thickness) {
-  const aeroconProducts = products.filter((product) => /aerocon/i.test(product.category || ''));
-  return aeroconProducts.find((product) => product.sku === sku)
-    || aeroconProducts.find((product) => hasThickness(product, thickness));
+function findAeroconVariantSource(products, sku, thickness, dimensions, databasePricesOnly) {
+  const legacySku = sku.replace('-75-', '-175-');
+  return products.find((product) => product.sku === sku || product.sku === legacySku)
+    || (!databasePricesOnly
+      ? products.find((product) => (
+        /aerocon/i.test(product.category || '')
+        && hasThickness(product, thickness)
+        && (!dimensions || hasDimensions(product, dimensions))
+      ))
+      : null);
 }
 
-function findProductImage(productImages, image, thickness) {
-  return productImages.find((productImage) => (
-    productImage.isActive !== false
-    && productImage.image?.toLowerCase() === image.toLowerCase()
-    && productImage.thickness?.toLowerCase() === thickness.toLowerCase()
-  ))?.imageUrl;
-}
-
-export function getAerocon75Variants(products, productImages = []) {
-  const aeroconProducts = products.filter((product) => /aerocon/i.test(product.category || ''));
-  const fallbackProduct = aeroconProducts.find((product) => product.image) || aeroconProducts[0];
-  const fallbackImage = fallbackProduct?.image || '/product-images/material-1.jpg';
-
-  return AEROCON_75_VARIANTS.map((variant) => {
-    const legacySku = variant.sku.replace('-75-', '-175-');
-    const source = aeroconProducts.find((product) => product.sku === variant.sku || product.sku === legacySku)
-      || aeroconProducts.find((product) => hasThickness(product, variant.thickness) && hasDimensions(product, variant.dimensions));
-        const coverage = variant.coverage;
-    const rate = variant.price / variant.coverage;
-    const priceAvailable = Number.isFinite(rate) && rate > 0 && Number.isFinite(coverage) && coverage > 0;
+export function getAerocon75Variants(products, databasePricesOnly = false) {
+  const variantsBySize = [...AEROCON_75_VARIANTS].sort(
+    (first, second) => Number.parseFloat(first.dimensions) - Number.parseFloat(second.dimensions),
+  );
+  return variantsBySize.map((variant) => {
+    const source = findAeroconVariantSource(
+      products,
+      variant.sku,
+      variant.thickness,
+      variant.dimensions,
+      databasePricesOnly,
+    );
+    const coverage = variant.coverage;
+    const rate = source ? Number(source.rate) : databasePricesOnly ? null : variant.price;
+    const priceAvailable = Number.isFinite(rate) && rate > 0 && Number.isFinite(coverage) && coverage > 0
+      && (!databasePricesOnly || source?.isActive === true);
 
     return {
       ...source,
@@ -151,31 +153,40 @@ export function getAerocon75Variants(products, productImages = []) {
       path: variant.path,
       spec: `Dimensions: ${variant.dimensions} · Area: ${coverage} SFT`,
       description: variant.description,
-      image: findProductImage(productImages, variant.id, variant.thickness)
-        || variant.image
-        || source?.image
-        || fallbackImage,
+      image: variant.image,
       tone: source?.tone || 'sand',
-      label: source?.label || fallbackProduct?.label || 'Wall Panels',
-      rating: source?.rating || fallbackProduct?.rating,
-      reviewCount: source?.reviewCount || fallbackProduct?.reviewCount,
+      label: 'Wall Panels',
+      rating: source?.rating,
+      reviewCount: source?.reviewCount,
       rate: priceAvailable ? rate : null,
       coverage: priceAvailable ? coverage : null,
       priceAvailable,
+      databaseProductAvailable: databasePricesOnly ? Boolean(source) : undefined,
+      databaseProductActive: databasePricesOnly ? source?.isActive === true : undefined,
     };
   });
 }
 
-export function getAerocon50Variants(products, productImages = []) {
-  const aeroconProducts = products.filter((product) => /aerocon/i.test(product.category || ''));
-  const fallbackImage = aeroconProducts.find((product) => product.image)?.image || '/product-images/material-1.jpg';
-
-  return AEROCON_50_VARIANTS.map((variant) => {
-    const source = aeroconProducts.find((product) => product.sku === variant.sku)
-      || aeroconProducts.find((product) => hasThickness(product, variant.thickness) && hasDimensions(product, variant.dimensions));
-    const rate = source ? Number(source.rate) : variant.price / variant.coverage;
-    const coverage = source ? Number(source.coverage) : variant.coverage;
-    const priceAvailable = Number.isFinite(rate) && rate > 0 && Number.isFinite(coverage) && coverage > 0;
+export function getAerocon50Variants(products, databasePricesOnly = false) {
+  const variantsBySize = [...AEROCON_50_VARIANTS].sort(
+    (first, second) => Number.parseFloat(first.dimensions) - Number.parseFloat(second.dimensions),
+  );
+  return variantsBySize.map((variant) => {
+    const isBase50Sku = variant.sku === 'AEROCON-SANDWICH-50-8FT';
+    const source = findAeroconVariantSource(
+      products,
+      variant.sku,
+      variant.thickness,
+      variant.dimensions,
+      databasePricesOnly,
+    )
+      || (databasePricesOnly && isBase50Sku
+        ? products.find((product) => product.sku === 'AEROCON-SANDWICH-50')
+        : null);
+    const rate = source ? Number(source.rate) : databasePricesOnly ? null : variant.price;
+    const coverage = variant.coverage;
+    const priceAvailable = Number.isFinite(rate) && rate > 0 && Number.isFinite(coverage) && coverage > 0
+      && (!databasePricesOnly || source?.isActive === true);
 
     return {
       ...source,
@@ -188,10 +199,7 @@ export function getAerocon50Variants(products, productImages = []) {
       path: variant.path,
       spec: `Dimensions: ${variant.dimensions} · Area: ${coverage} SFT`,
       description: variant.description,
-      image: findProductImage(productImages, variant.id, variant.thickness)
-        || variant.image
-        || source?.image
-        || fallbackImage,
+      image: variant.image,
       tone: source?.tone || 'sand',
       label: source?.label || 'Wall Panels',
       rating: source?.rating,
@@ -199,21 +207,27 @@ export function getAerocon50Variants(products, productImages = []) {
       rate: priceAvailable ? rate : null,
       coverage: priceAvailable ? coverage : null,
       priceAvailable,
+      databaseProductAvailable: databasePricesOnly ? Boolean(source) : undefined,
+      databaseProductActive: databasePricesOnly ? source?.isActive === true : undefined,
     };
   });
 }
 
-export function getAeroconVariants(products, productImages = []) {
-  const aeroconProducts = products.filter((product) => /aerocon/i.test(product.category || ''));
-  const fallbackImage = aeroconProducts.find((product) => product.image)?.image || '/product-images/material-1.jpg';
-
+export function getAeroconVariants(products, databasePricesOnly = false) {
   return AEROCON_VARIANTS.map((variant) => {
     const source = variant.thickness === '75mm'
-      ? getAerocon75Variants(products, productImages).find((item) => item.sku === 'AEROCON-SANDWICH-75-8FT')
-      : findAeroconVariantSource(products, variant.sku, variant.thickness);
-    const rate = Number(variant.rate ?? source?.rate);
+      ? getAerocon75Variants(products, databasePricesOnly).find((item) => item.sku === 'AEROCON-SANDWICH-75-8FT')
+      : findAeroconVariantSource(
+        products,
+        variant.sku,
+        variant.thickness,
+        variant.dimensions,
+        databasePricesOnly,
+      );
+    const rate = Number(databasePricesOnly ? source?.rate : variant.rate ?? source?.rate);
     const coverage = Number(variant.coverage ?? source?.coverage);
-    const priceAvailable = Number.isFinite(rate) && rate > 0 && Number.isFinite(coverage) && coverage > 0;
+    const priceAvailable = Number.isFinite(rate) && rate > 0 && Number.isFinite(coverage) && coverage > 0
+      && (!databasePricesOnly || source?.isActive === true);
 
     return {
       ...source,
@@ -224,16 +238,15 @@ export function getAeroconVariants(products, productImages = []) {
       thickness: variant.thickness,
       dimensions: variant.dimensions,
       spec: source?.spec || `${variant.thickness} thickness`,
-      description: '',
-      image: findProductImage(productImages, variant.slug, variant.thickness)
-        || variant.image
-        || source?.image
-        || fallbackImage,
+      description: variant.description || source?.description || '',
+      image: variant.image,
       tone: source?.tone || 'sand',
       label: 'Aerocon Panels',
       rate: priceAvailable ? rate : null,
       coverage: priceAvailable ? coverage : null,
       priceAvailable,
+      databaseProductAvailable: databasePricesOnly ? Boolean(source) : undefined,
+      databaseProductActive: databasePricesOnly ? source?.isActive === true : undefined,
       path: `/products/${variant.slug}`,
     };
   });

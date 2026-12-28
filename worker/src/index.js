@@ -190,8 +190,9 @@ async function priceItems(env, items) {
     if (!product) throw new HttpError(`Product not found: ${i.sku ?? i.productId}`);
     const quantity = Number(i.quantity);
     if (!(quantity > 0 && quantity <= 100000)) throw new HttpError("Invalid quantity");
-    subtotal += quantity * product.UnitPrice;
-    return { productId: product.Id, quantity, unitPrice: product.UnitPrice };
+    const discountedUnitPrice = round2(product.UnitPrice * 0.70);
+    subtotal += quantity * discountedUnitPrice;
+    return { productId: product.Id, quantity, unitPrice: discountedUnitPrice };
   });
   return { lines, subtotal: round2(subtotal) };
 }
@@ -636,17 +637,14 @@ async function route(request, env) {
 
   if (lp === "/api/products" && method === "GET") {
     const { results } = await env.DB.prepare(
-      `SELECT p.Id, p.Sku, p.Name, p.Description, p.Specification, p.UnitPrice,
-              p.UnitOfMeasure, p.CategoryId, p.IsActive, c.Name AS CategoryName
-       FROM Products p JOIN Categories c ON c.Id = p.CategoryId
-       ORDER BY p.Id`
+      `SELECT Id, Sku, UnitPrice, IsActive
+       FROM Products
+       ORDER BY Id`
     ).all();
     return json(results.map((r) => ({
-      id: r.Id, sku: r.Sku, name: r.Name, description: r.Description,
-      specification: r.Specification, spec: r.Specification,
+      id: r.Id, sku: r.Sku,
       unitPrice: r.UnitPrice, rate: r.UnitPrice,
-      unitOfMeasure: r.UnitOfMeasure, categoryId: r.CategoryId,
-      categoryName: r.CategoryName, isActive: r.IsActive === 1,
+      isActive: r.IsActive === 1,
     })));
   }
 

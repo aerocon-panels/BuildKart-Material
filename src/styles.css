@@ -107,6 +107,15 @@ a { color: inherit; }
 .product-footer { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 12px; }
 .price { color: #26382e; font: 800 17px Manrope, sans-serif; }
 .price small { display: block; margin-top: 2px; color: #8a948d; font: 400 9px 'DM Sans', sans-serif; }
+.price .market-price,
+.aerocon-detail-price .market-price,
+.standalone-cart-product .market-price {
+  display: block;
+  margin-top: 3px;
+  color: #8a948d;
+  font: 600 11px 'DM Sans', sans-serif;
+  text-decoration-thickness: 1.5px;
+}
 .empty-results { padding: 40px 20px; border: 1px dashed #dbe2d9; border-radius: 8px; background: #fff; color: #78847b; text-align: center; }
 .catalogue-footnote { margin: 15px 0 0; color: #8b948d; font-size: 10px; }
 .form-panel { margin: 18px 0; padding: 20px; border: 1px solid #e0e7df; border-radius: 9px; background: #fff; }
@@ -915,6 +924,34 @@ body { background: #f7f8fb; color: #172033; }
 .product-tools, .product-actions, .product-estimate { position: relative; z-index: 3; }
 .product-thickness { margin: 7px 0 0; color: #53647b; font-size: 11px; font-weight: 700; }
 .price .price-unavailable, .aerocon-detail-price .price-unavailable { display: block; margin: 4px 0 0; color: #9c3d2c; font: 700 13px 'DM Sans', sans-serif; white-space: normal; }
+.price .discounted-price {
+  display: inline-flex;
+  align-items: baseline;
+  color: #1f2937;
+  font: 800 18px Manrope, sans-serif;
+}
+.price .discounted-price span {
+  margin-left: 4px;
+  color: #788294;
+  font: 500 10px 'DM Sans', sans-serif;
+}
+.price .old-price,
+.aerocon-detail-price .old-price {
+  display: block;
+  margin-top: 3px;
+  color: #8a948d;
+  font: 600 11px 'DM Sans', sans-serif;
+}
+.price .old-price del,
+.aerocon-detail-price .old-price del {
+  color: #7a8391;
+  text-decoration-thickness: 1.5px;
+}
+.aerocon-detail-price strong span {
+  margin-left: 4px;
+  color: #788294;
+  font: 500 11px 'DM Sans', sans-serif;
+}
 .aerocon-back { margin-bottom: 22px; }
 .aerocon-variant-grid { max-width: 860px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .aerocon-variant-grid .product-content { min-height: 0; }

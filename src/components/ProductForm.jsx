@@ -54,7 +54,7 @@ export default function ProductForm({ product, onSave, onClose }) {
         <label>Specification / size
           <input value={form.spec} onChange={(event) => update('spec', event.target.value)} placeholder="12mm · 8ft × 4ft" />
         </label>
-        <label>Rate (₹ per sq ft)
+        <label>Market price (₹ per Unit)
           <input required type="number" min="0.01" step="0.01" value={form.rate} onChange={(event) => update('rate', event.target.value)} />
         </label>
         <label>Coverage per piece (sq ft)

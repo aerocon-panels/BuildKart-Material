@@ -1,11 +1,9 @@
 import { Minus, Plus, ShoppingCart, Trash2 } from 'lucide-react';
-import { money } from '../data.js';
+import { getDiscountedUnitPrice, money } from '../data.js';
 
 function productPriceLabel(product) {
   if (product.priceAvailable === false) return ' · Price on Request';
-  return product.thickness
-    ? ` · ${money(product.rate * product.coverage)} / piece`
-    : ` · ${money(product.rate)} / sq ft`;
+  return ` · ${money(getDiscountedUnitPrice(product))} / unit`;
 }
 
 export default function CartPanel({ cart, onQuantity, onRemove, customer, onCustomer, whatsAppOptIn, onWhatsAppOptIn, subtotal, units, discount, gst, total, phone, upi, advance, onAdvance, onWhatsApp, onPdf, onPayment, checkoutMode = false }) {
@@ -38,7 +36,7 @@ export default function CartPanel({ cart, onQuantity, onRemove, customer, onCust
                   {product.spec}
                   {productPriceLabel(product)}
                 </small>
-                <b>{product.priceAvailable === false ? 'Price on Request' : money(quantity * product.coverage * product.rate)}</b>
+                <b>{product.priceAvailable === false ? 'Price on Request' : money(quantity * getDiscountedUnitPrice(product))}</b>
               </div>
               <div className="quantity-control" aria-label={`Quantity for ${product.name}`}>
                 <button type="button" aria-label="Decrease quantity" onClick={() => onQuantity(product.id, -1)}><Minus size={14} /></button>
