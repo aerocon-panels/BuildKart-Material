@@ -27,7 +27,7 @@ test('exposes exactly the two requested Aerocon variants', () => {
     'Aerocon Sandwich Partition Panel – 50mm',
   ]);
   assert.equal(variants[0].priceAvailable, true);
-  assert.equal(variants[0].rate, 1360);
+  assert.equal(variants[0].rate, 1700);
   assert.notEqual(variants[0].id, 'existing-75mm-panel');
   assert.equal(variants[1].priceAvailable, true);
   assert.equal(variants[1].image, '/product-images/50mm/aerocon-50mm.png');

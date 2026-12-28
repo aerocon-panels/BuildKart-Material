@@ -49,21 +49,23 @@ test('matches the main Aerocon 75mm card to the 75mm database price SKU', () => 
   const localAerocon = INITIAL_PRODUCTS.find((product) => product.id === 'aerocon-sandwich-panel');
   const [product] = mergeCatalogPrices([localAerocon], [{
     id: 12,
-    sku: 'AEROCON-SANDWICH-75-8FT',
-    unitPrice: 1360,
+    sku: 'AEROCON-SANDWICH-75-10FT',
+    unitPrice: 1700,
     isActive: true,
   }]);
 
-  assert.equal(product.sku, 'AEROCON-SANDWICH-75-8FT');
+  assert.equal(product.sku, 'AEROCON-SANDWICH-75-10FT');
   assert.equal(product.id, 12);
   assert.equal(product.spec.includes('75mm'), true);
-  assert.equal(product.rate, 1360);
+  assert.equal(product.spec.includes('10ft x 2ft'), true);
+  assert.equal(product.coverage, 20);
+  assert.equal(product.rate, 1700);
 });
 
 test('keeps Aerocon primary card in storefront list when its SKU is also a size SKU', () => {
   const aerocon = INITIAL_PRODUCTS.find((product) => product.id === 'aerocon-sandwich-panel');
 
-  assert.equal(aerocon.sku, 'AEROCON-SANDWICH-75-8FT');
+  assert.equal(aerocon.sku, 'AEROCON-SANDWICH-75-10FT');
   assert.equal(aerocon.isStorefrontPrimary, true);
 });
 

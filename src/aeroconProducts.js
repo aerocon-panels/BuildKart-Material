@@ -5,10 +5,11 @@ export const AEROCON_VARIANTS = [
     slug: 'aerocon-sandwich-partition-panel-75mm',
     name: 'Aerocon Sandwich Partition Panel – 75mm',
     thickness: '75mm',
-    sku: 'AEROCON-SANDWICH-75-8FT',
+    sku: 'AEROCON-SANDWICH-75-10FT',
     image: '/product-images/75mm/aerocon-75mm.png',
-    coverage: 16,
-    rate: 1360,
+    dimensions: '10ft × 2ft',
+    coverage: 20,
+    rate: 1700,
   },
   {
     slug: 'aerocon-sandwich-partition-panel-50mm',
@@ -216,7 +217,7 @@ export function getAerocon50Variants(products, databasePricesOnly = false) {
 export function getAeroconVariants(products, databasePricesOnly = false) {
   return AEROCON_VARIANTS.map((variant) => {
     const source = variant.thickness === '75mm'
-      ? getAerocon75Variants(products, databasePricesOnly).find((item) => item.sku === 'AEROCON-SANDWICH-75-8FT')
+      ? getAerocon75Variants(products, databasePricesOnly).find((item) => item.sku === 'AEROCON-SANDWICH-75-10FT')
       : findAeroconVariantSource(
         products,
         variant.sku,
