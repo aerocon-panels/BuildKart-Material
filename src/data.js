@@ -7,12 +7,45 @@ export const CATEGORIES = [
 
 export const UNIT_DISCOUNT_RATE = 0.30;
 
+export const AEROCON_MARKET_PRICES = {
+  'AEROCON-SANDWICH-50': 1960,
+  'AEROCON-SANDWICH-50-8FT': 1960,
+  'AEROCON-SANDWICH-50-9FT': 2205,
+  'AEROCON-SANDWICH-50-10FT': 2450,
+  'AEROCON-SANDWICH-75-10FT': 3000,
+  'AEROCON-SANDWICH-75-9FT': 2700,
+  'AEROCON-SANDWICH-75-8FT': 2400,
+};
+
+export function isAeroconPanelProduct(product) {
+  const sku = String(product?.sku || '').toUpperCase();
+  return product?.thickness === '50mm'
+    || product?.thickness === '75mm'
+    || /^AEROCON-SANDWICH-(50|75|175)(-|$)/.test(sku);
+}
+
+export function getAeroconDiscountLabel(product) {
+  const sku = String(product?.sku || '').toUpperCase();
+  const is50mm = product?.thickness === '50mm' || /^AEROCON-SANDWICH-50(-|$)/.test(sku);
+  return is50mm ? '31% Discounted Price' : '30% Discounted Price';
+}
+
 export function getMarketUnitPrice(product) {
+  if (isAeroconPanelProduct(product)) {
+    const sku = String(product?.sku || '').toUpperCase();
+    const marketSku = sku.replace(/^AEROCON-SANDWICH-175-/, 'AEROCON-SANDWICH-75-');
+    const marketPrice = Number(product?.marketPrice ?? AEROCON_MARKET_PRICES[sku] ?? AEROCON_MARKET_PRICES[marketSku]);
+    if (Number.isFinite(marketPrice) && marketPrice > 0) return marketPrice;
+  }
   const marketPrice = Number(product?.marketPrice ?? product?.rate);
   return Number.isFinite(marketPrice) ? marketPrice : 0;
 }
 
 export function getDiscountedUnitPrice(product) {
+  if (isAeroconPanelProduct(product)) {
+    const sellingPrice = Number(product?.sellingPrice ?? product?.rate);
+    return roundMoney(Number.isFinite(sellingPrice) ? sellingPrice : 0);
+  }
   return roundMoney(getMarketUnitPrice(product) * (1 - UNIT_DISCOUNT_RATE));
 }
 
@@ -34,7 +67,8 @@ export const INITIAL_PRODUCTS = [
     name: 'Aerocon Sandwich Partition Panels',
     category: 'Aerocon Panels',
     spec: '75mm Thickness • 10ft x 2ft • Tongue & Groove',
-    rate: 1700,
+    rate: 2100,
+    marketPrice: 3000,
     coverage: 20,
     description: 'Lightweight sandwich panel with core of aerated concrete. Fast installation, fire resistant, and sound insulating. Each 10ft x 2ft panel covers 20 sq. ft.',
     tone: 'sand',

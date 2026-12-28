@@ -1,11 +1,34 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
+  getAeroconDiscountLabel,
+  getDiscountedUnitPrice,
+  getMarketUnitPrice,
   ensureBisonBoardProducts,
   INITIAL_PRODUCTS,
   mergeCatalogPrices,
   restoreAeroconDefaultRate,
 } from './data.js';
+
+test('uses final Aerocon prices and size-specific discount labels without another discount', () => {
+  const prices = [
+    ['AEROCON-SANDWICH-75-10FT', 3000, 2100, '30% Discounted Price'],
+    ['AEROCON-SANDWICH-75-9FT', 2700, 1890, '30% Discounted Price'],
+    ['AEROCON-SANDWICH-75-8FT', 2400, 1680, '30% Discounted Price'],
+    ['AEROCON-SANDWICH-50-10FT', 2450, 1700, '31% Discounted Price'],
+    ['AEROCON-SANDWICH-50-9FT', 2205, 1530, '31% Discounted Price'],
+    ['AEROCON-SANDWICH-50-8FT', 1960, 1360, '31% Discounted Price'],
+  ];
+
+  for (const [sku, marketPrice, sellingPrice, label] of prices) {
+    const product = { sku, rate: sellingPrice };
+    assert.equal(getMarketUnitPrice(product), marketPrice);
+    assert.equal(getDiscountedUnitPrice(product), sellingPrice);
+    assert.equal(getAeroconDiscountLabel(product), label);
+  }
+
+  assert.equal(getDiscountedUnitPrice({ sku: 'BISON-CEMENT-12', rate: 1856 }), 1299.2);
+});
 
 test('keeps local catalog content and images while taking prices and IDs from the database', () => {
   const localProduct = INITIAL_PRODUCTS.find((product) => product.id === 'bison-cement-board-12mm');
@@ -50,7 +73,7 @@ test('matches the main Aerocon 75mm card to the 75mm database price SKU', () => 
   const [product] = mergeCatalogPrices([localAerocon], [{
     id: 12,
     sku: 'AEROCON-SANDWICH-75-10FT',
-    unitPrice: 1700,
+    unitPrice: 2100,
     isActive: true,
   }]);
 
@@ -59,7 +82,10 @@ test('matches the main Aerocon 75mm card to the 75mm database price SKU', () => 
   assert.equal(product.spec.includes('75mm'), true);
   assert.equal(product.spec.includes('10ft x 2ft'), true);
   assert.equal(product.coverage, 20);
-  assert.equal(product.rate, 1700);
+  assert.equal(product.marketPrice, 3000);
+  assert.equal(product.rate, 2100);
+  assert.equal(getDiscountedUnitPrice(product), 2100);
+  assert.equal(getAeroconDiscountLabel(product), '30% Discounted Price');
 });
 
 test('keeps Aerocon primary card in storefront list when its SKU is also a size SKU', () => {

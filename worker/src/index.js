@@ -190,9 +190,10 @@ async function priceItems(env, items) {
     if (!product) throw new HttpError(`Product not found: ${i.sku ?? i.productId}`);
     const quantity = Number(i.quantity);
     if (!(quantity > 0 && quantity <= 100000)) throw new HttpError("Invalid quantity");
-    const discountedUnitPrice = round2(product.UnitPrice * 0.70);
-    subtotal += quantity * discountedUnitPrice;
-    return { productId: product.Id, quantity, unitPrice: discountedUnitPrice };
+    const isAeroconPanel = /^AEROCON-SANDWICH-(50|75|175)(-|$)/i.test(String(product.Sku || ""));
+    const unitPrice = isAeroconPanel ? round2(product.UnitPrice) : round2(product.UnitPrice * 0.70);
+    subtotal += quantity * unitPrice;
+    return { productId: product.Id, quantity, unitPrice };
   });
   return { lines, subtotal: round2(subtotal) };
 }

@@ -119,6 +119,317 @@
 			"isBackground": false,
 			"problemMatcher": [],
 			"group": "build"
+		},
+		{
+			"label": "Run Node tests",
+			"type": "shell",
+			"command": "npm test",
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Check D Git status",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"-C",
+				"D:\\BuildKart-Material-main",
+				"status",
+				"--short",
+				"--branch"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check D Git remotes",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"-C",
+				"D:\\BuildKart-Material-main",
+				"remote",
+				"-v"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Commit Aerocon production update",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"-C",
+				"D:\\BuildKart-Material-main",
+				"add",
+				"src/data.js",
+				"src/data.test.js",
+				"src/aeroconProducts.js",
+				"src/aeroconProducts.test.js",
+				"&&",
+				"git",
+				"-C",
+				"D:\\BuildKart-Material-main",
+				"diff",
+				"--cached",
+				"--stat"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Commit storefront Aerocon update",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"-C",
+				"D:\\BuildKart-Material-main",
+				"commit",
+				"-m",
+				"Update Aerocon main card to 10ft size",
+				"-m",
+				"Set the primary 75mm card to the 10ft x 2ft SKU and 1700 MRP, with the existing 30 percent discount calculation.",
+				"-m",
+				"Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Push production update",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"-C",
+				"D:\\BuildKart-Material-main",
+				"push",
+				"buildkart",
+				"main"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Deploy production Worker and storefront",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"deploy"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Deploy production from Worker",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d D:\\BuildKart-Material-main\\worker && npm run deploy"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Redeploy rebuilt storefront",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d D:\\BuildKart-Material-main\\worker && npm run deploy"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check local D1 Aerocon prices",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d D:\\BuildKart-Material-main\\worker && npx wrangler d1 execute buildkartdb --local --command \"SELECT Id, Sku, UnitPrice, IsActive FROM Products WHERE Sku LIKE 'AEROCON-SANDWICH-75-%' ORDER BY Sku\""
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run Aerocon focused tests",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Run complete Node tests",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Verify all Node tests",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Start localhost preview",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"dev",
+				"--",
+				"--host",
+				"127.0.0.1"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify localhost response",
+			"type": "shell",
+			"command": "curl",
+			"args": [
+				"-I",
+				"http://127.0.0.1:5173/"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Run tests after label correction",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Verify storefront build",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"run",
+				"build"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Verify storefront tests",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Test admin response normalization",
+			"type": "shell",
+			"command": "npm",
+			"args": [
+				"test"
+			],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Start local BuildKart Worker",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d D:\\BuildKart-Material-main\\worker && npm run dev"
+			],
+			"isBackground": true,
+			"problemMatcher": []
+		},
+		{
+			"label": "Check local API port responses",
+			"type": "shell",
+			"command": "node",
+			"args": [
+				"-e",
+				"Promise.all([8787,8789].map(async port=>{try{const response=await fetch(`http://localhost:${port}/api/products`);console.log(port,response.status,await response.text().then(body=>body.slice(0,60)))}catch(error){console.log(port,error.cause?.code||error.message)}}))"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Inspect local API port owners",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/d",
+				"/c",
+				"netstat -ano | findstr \":8787 :8789\""
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Verify worktree no commit",
+			"type": "shell",
+			"command": "git",
+			"args": [
+				"status",
+				"--short",
+				"--branch"
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "Inspect local Aerocon D1 rows",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d D:\\BuildKart-Material-main\\worker && npx wrangler d1 execute buildkartdb --local --command \"SELECT Id, Sku, UnitPrice, IsActive FROM Products WHERE Sku LIKE 'AEROCON-SANDWICH-50%' OR Sku LIKE 'AEROCON-SANDWICH-75-%' ORDER BY Sku\""
+			],
+			"isBackground": false,
+			"problemMatcher": []
+		},
+		{
+			"label": "List local product SKUs",
+			"type": "shell",
+			"command": "cmd",
+			"args": [
+				"/d",
+				"/c",
+				"cd /d D:\\BuildKart-Material-main\\worker && npx wrangler d1 execute buildkartdb --local --command \"SELECT Id, Sku, UnitPrice FROM Products ORDER BY Id\""
+			],
+			"isBackground": false,
+			"problemMatcher": []
 		}
 	]
 }

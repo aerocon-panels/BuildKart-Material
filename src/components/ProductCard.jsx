@@ -1,5 +1,5 @@
 import { Calculator, CreditCard, Pencil, Plus, Trash2 } from 'lucide-react';
-import { getDiscountedUnitPrice, getMarketUnitPrice, money } from '../data.js';
+import { getAeroconDiscountLabel, getDiscountedUnitPrice, getMarketUnitPrice, money } from '../data.js';
 
 const FALLBACK_IMAGES = {
   'Aerocon Panels': '/product-images/aerocon-sandwich-panel.jpeg',
@@ -25,6 +25,7 @@ export default function ProductCard({
   showPricePerSqFt = false,
 }) {
   const priceAvailable = product.priceAvailable !== false;
+  const priceLabel = getAeroconDiscountLabel(product);
   const databaseProductUnavailable = product.databaseProductAvailable === false
     || product.databaseProductActive === false;
   const title = cardTitle || product.name;
@@ -99,21 +100,21 @@ export default function ProductCard({
                 ? showPricePerSqFt
                   ? (
                     <>
-                      <small>30% Discounted Price</small>
+                      <small>{priceLabel}</small>
                       <span className="discounted-price">{money(discountedUnitPrice)}<span>/unit</span></span>
                       <span className="old-price">M.R.P. <del>{money(marketUnitPrice)}</del></span>
                     </>
                   )
                   : (
                     <>
-                      <small>30% Discounted Price</small>
+                      <small>{priceLabel}</small>
                       <span className="discounted-price">{money(discountedUnitPrice)}<span>/unit</span></span>
                       <span className="old-price">M.R.P. <del>{money(marketUnitPrice)}</del></span>
                     </>
                   )
                 : (
                   <>
-                    <small>30% Discounted Price</small>
+                    <small>{priceLabel}</small>
                     <span className="discounted-price">{money(discountedUnitPrice)}<span>/unit</span></span>
                     <span className="old-price">M.R.P. <del>{money(marketUnitPrice)}</del></span>
                   </>

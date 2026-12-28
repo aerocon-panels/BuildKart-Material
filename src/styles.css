@@ -1329,6 +1329,19 @@ body { background: #f7f8fb; color: #172033; }
   }
 }
 
+@media (max-width: 600px) {
+  .product-card .product-title-row {
+    min-height: 0;
+  }
+
+  .product-card .product-content > p {
+    height: auto;
+    min-height: 0;
+    max-height: none;
+    margin: 4px 0 8px;
+  }
+}
+
 @media (max-width: 380px) {
   .product-footer,
   .aerocon-size-card .product-footer {

@@ -1,3 +1,5 @@
+import { normalizeAdminOrderPage } from './adminOrders.js';
+
 export const API_BASE = `${(import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/+$/, '')}/`;
 
 function readToken(key) {
@@ -59,11 +61,12 @@ export function loadMyOrders(signal) {
   return request('orders/mine', { signal });
 }
 
-export function loadAdminOrders({ page, pageSize, search, status }, signal) {
+export async function loadAdminOrders({ page, pageSize, search, status }, signal) {
   const parameters = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
   if (search.trim()) parameters.set('search', search.trim());
   if (status) parameters.set('status', status);
-  return request(`orders?${parameters}`, { signal });
+  const response = await request(`orders?${parameters}`, { signal });
+  return normalizeAdminOrderPage(response, { page, pageSize, search, status });
 }
 
 export function loadAdminOrder(orderId, signal) {

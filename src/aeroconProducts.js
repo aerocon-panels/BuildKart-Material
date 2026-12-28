@@ -9,7 +9,8 @@ export const AEROCON_VARIANTS = [
     image: '/product-images/75mm/aerocon-75mm.png',
     dimensions: '10ft × 2ft',
     coverage: 20,
-    rate: 1700,
+    rate: 2100,
+    marketPrice: 3000,
   },
   {
     slug: 'aerocon-sandwich-partition-panel-50mm',
@@ -20,6 +21,7 @@ export const AEROCON_VARIANTS = [
     dimensions: '8ft × 2ft',
     coverage: 16,
     rate: 1360,
+    marketPrice: 1960,
     description: 'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
   },
 ];
@@ -32,7 +34,8 @@ export const AEROCON_75_VARIANTS = [
     thickness: '75mm',
     dimensions: '10ft × 2ft',
     coverage: 20,
-    price: 1700,
+    price: 2100,
+    marketPrice: 3000,
     image: '/product-images/75mm/aerocon-75mm.png',
     path: '/products/aerocon-sandwich-partition-panel-75mm-10ft',
     description: 'The 10ft panel suits longer, uninterrupted partition sections and can reduce the number of joins across a wall. Its lightweight 75mm aerated-concrete core offers fire resistance and sound insulation, with 20 SFT covered per piece.',
@@ -44,7 +47,8 @@ export const AEROCON_75_VARIANTS = [
     thickness: '75mm',
     dimensions: '9ft × 2ft',
     coverage: 18,
-    price: 1530,
+    price: 1890,
+    marketPrice: 2700,
     image: '/product-images/75mm/aerocon-75mm.png',
     path: '/products/aerocon-sandwich-partition-panel-75mm-9ft',
     description: 'Use the 9ft panel for taller partition runs with fewer joints along the wall. The lightweight 75mm aerated-concrete construction provides fire resistance and sound insulation, and each 9ft × 2ft piece covers 18 SFT.',
@@ -56,7 +60,8 @@ export const AEROCON_75_VARIANTS = [
     thickness: '75mm',
     dimensions: '8ft × 2ft',
     coverage: 16,
-    price: 1360,
+    price: 1680,
+    marketPrice: 2400,
     image: '/product-images/75mm/aerocon-75mm.png',
     path: '/products/aerocon-sandwich-partition-panel-75mm-8ft',
     description: 'A perfect choice for strong and durable partition walls in residential and commercial spaces. The 75mm lightweight aerated-concrete panel offers excellent fire resistance and sound insulation, making it ideal for creating comfortable and reliable room partitions. Each 8ft × 2ft panel covers 16 sq. ft., ensuring easy installation and efficient space planning.',
@@ -72,6 +77,7 @@ export const AEROCON_50_VARIANTS = [
     dimensions: '10ft × 2ft',
     coverage: 20,
     price: 1700,
+    marketPrice: 2450,
     image: '/product-images/50mm/aerocon-50mm.png',
     path: '/products/aerocon-sandwich-partition-panel-50mm-10ft',
     description: 'The 10ft 50mm panel suits longer, uninterrupted partition sections and can reduce the number of joins across a wall. Its lightweight aerated-concrete core offers fire resistance and sound insulation, with 20 SFT covered per piece.',
@@ -84,6 +90,7 @@ export const AEROCON_50_VARIANTS = [
     dimensions: '9ft × 2ft',
     coverage: 18,
     price: 1530,
+    marketPrice: 2205,
     image: '/product-images/50mm/aerocon-50mm.png',
     path: '/products/aerocon-sandwich-partition-panel-50mm-9ft',
     description: 'Use the 9ft 50mm panel for taller partition runs with fewer joints along the wall. The lightweight aerated-concrete construction provides fire resistance and sound insulation, and each 9ft × 2ft piece covers 18 SFT.',
@@ -96,6 +103,7 @@ export const AEROCON_50_VARIANTS = [
     dimensions: '8ft × 2ft',
     coverage: 16,
     price: 1360,
+    marketPrice: 1960,
     image: '/product-images/50mm/aerocon-50mm.png',
     path: '/products/aerocon-sandwich-partition-panel-50mm-8ft',
     description: 'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
@@ -127,10 +135,7 @@ function findAeroconVariantSource(products, sku, thickness, dimensions, database
 }
 
 export function getAerocon75Variants(products, databasePricesOnly = false) {
-  const variantsBySize = [...AEROCON_75_VARIANTS].sort(
-    (first, second) => Number.parseFloat(first.dimensions) - Number.parseFloat(second.dimensions),
-  );
-  return variantsBySize.map((variant) => {
+  return AEROCON_75_VARIANTS.map((variant) => {
     const source = findAeroconVariantSource(
       products,
       variant.sku,
@@ -155,6 +160,8 @@ export function getAerocon75Variants(products, databasePricesOnly = false) {
       spec: `Dimensions: ${variant.dimensions} · Area: ${coverage} SFT`,
       description: variant.description,
       image: variant.image,
+      marketPrice: variant.marketPrice,
+      sellingPrice: priceAvailable ? rate : null,
       tone: source?.tone || 'sand',
       label: 'Wall Panels',
       rating: source?.rating,
@@ -169,10 +176,7 @@ export function getAerocon75Variants(products, databasePricesOnly = false) {
 }
 
 export function getAerocon50Variants(products, databasePricesOnly = false) {
-  const variantsBySize = [...AEROCON_50_VARIANTS].sort(
-    (first, second) => Number.parseFloat(first.dimensions) - Number.parseFloat(second.dimensions),
-  );
-  return variantsBySize.map((variant) => {
+  return AEROCON_50_VARIANTS.map((variant) => {
     const isBase50Sku = variant.sku === 'AEROCON-SANDWICH-50-8FT';
     const source = findAeroconVariantSource(
       products,
@@ -201,6 +205,8 @@ export function getAerocon50Variants(products, databasePricesOnly = false) {
       spec: `Dimensions: ${variant.dimensions} · Area: ${coverage} SFT`,
       description: variant.description,
       image: variant.image,
+      marketPrice: variant.marketPrice,
+      sellingPrice: priceAvailable ? rate : null,
       tone: source?.tone || 'sand',
       label: source?.label || 'Wall Panels',
       rating: source?.rating,
@@ -241,6 +247,8 @@ export function getAeroconVariants(products, databasePricesOnly = false) {
       spec: source?.spec || `${variant.thickness} thickness`,
       description: variant.description || source?.description || '',
       image: variant.image,
+      marketPrice: variant.marketPrice || source?.marketPrice,
+      sellingPrice: priceAvailable ? rate : null,
       tone: source?.tone || 'sand',
       label: 'Aerocon Panels',
       rate: priceAvailable ? rate : null,

@@ -27,13 +27,17 @@ test('exposes exactly the two requested Aerocon variants', () => {
     'Aerocon Sandwich Partition Panel – 50mm',
   ]);
   assert.equal(variants[0].priceAvailable, true);
-  assert.equal(variants[0].rate, 1700);
+  assert.equal(variants[0].rate, 2100);
+  assert.equal(variants[0].marketPrice, 3000);
+  assert.equal(variants[0].sellingPrice, 2100);
   assert.notEqual(variants[0].id, 'existing-75mm-panel');
   assert.equal(variants[1].priceAvailable, true);
   assert.equal(variants[1].image, '/product-images/50mm/aerocon-50mm.png');
   assert.equal(variants[1].dimensions, '8ft × 2ft');
   assert.equal(variants[1].coverage, 16);
   assert.equal(variants[1].rate, 1360);
+  assert.equal(variants[1].marketPrice, 1960);
+  assert.equal(variants[1].sellingPrice, 1360);
   assert.equal(
     variants[1].description,
     'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
@@ -45,19 +49,20 @@ test('exposes three independently priced 75mm panel sizes', () => {
 
   assert.equal(
     variants[0].description,
-    'A perfect choice for strong and durable partition walls in residential and commercial spaces. The 75mm lightweight aerated-concrete panel offers excellent fire resistance and sound insulation, making it ideal for creating comfortable and reliable room partitions. Each 8ft × 2ft panel covers 16 sq. ft., ensuring easy installation and efficient space planning.',
+    'The 10ft panel suits longer, uninterrupted partition sections and can reduce the number of joins across a wall. Its lightweight 75mm aerated-concrete core offers fire resistance and sound insulation, with 20 SFT covered per piece.',
   );
   assert.equal(variants.length, 3);
   assert.deepEqual(variants.map(({ name }) => name), [
-    'Aerocon Sandwich Partition Panel – 8ft',
-    'Aerocon Sandwich Partition Panel – 9ft',
     'Aerocon Sandwich Partition Panel – 10ft',
+    'Aerocon Sandwich Partition Panel – 9ft',
+    'Aerocon Sandwich Partition Panel – 8ft',
   ]);
   assert.deepEqual(variants.map(({ dimensions, coverage, rate }) => [dimensions, coverage, rate]), [
-    ['8ft × 2ft', 16, 1360],
-    ['9ft × 2ft', 18, 1530],
-    ['10ft × 2ft', 20, 1700],
+    ['10ft × 2ft', 20, 2100],
+    ['9ft × 2ft', 18, 1890],
+    ['8ft × 2ft', 16, 1680],
   ]);
+  assert.deepEqual(variants.map(({ marketPrice }) => marketPrice), [3000, 2700, 2400]);
   assert.equal(new Set(variants.map(({ id }) => id)).size, 3);
   assert.equal(new Set(variants.map(({ sku }) => sku)).size, 3);
   assert.ok(variants.every(({ image }) => image === '/product-images/75mm/aerocon-75mm.png'));
@@ -72,17 +77,41 @@ test('exposes three independently priced 50mm panel sizes', () => {
 
   assert.equal(
     variants[0].description,
+    'The 10ft 50mm panel suits longer, uninterrupted partition sections and can reduce the number of joins across a wall. Its lightweight aerated-concrete core offers fire resistance and sound insulation, with 20 SFT covered per piece.',
+  );
+  assert.equal(
+    variants[2].description,
     'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
   );
   assert.equal(variants.length, 3);
   assert.deepEqual(variants.map(({ dimensions, coverage, rate }) => [dimensions, coverage, rate]), [
-    ['8ft × 2ft', 16, 1360],
-    ['9ft × 2ft', 18, 1530],
     ['10ft × 2ft', 20, 1700],
+    ['9ft × 2ft', 18, 1530],
+    ['8ft × 2ft', 16, 1360],
   ]);
+  assert.deepEqual(variants.map(({ marketPrice }) => marketPrice), [2450, 2205, 1960]);
   assert.ok(variants.every(({ thickness }) => thickness === '50mm'));
   assert.ok(variants.every(({ image }) => image === '/product-images/50mm/aerocon-50mm.png'));
   assert.ok(variants.every(isAeroconSizeVariant));
+});
+
+test('uses database prices for all 50mm sizes in 10ft, 9ft, 8ft order', () => {
+  const variants = getAerocon50Variants(AEROCON_50_VARIANTS.map((variant, index) => ({
+    id: index + 20,
+    sku: variant.sku,
+    rate: variant.price,
+    isActive: true,
+  })), true);
+
+  assert.deepEqual(variants.map(({ dimensions, rate, marketPrice }) => [
+    dimensions,
+    rate,
+    marketPrice,
+  ]), [
+    ['10ft × 2ft', 1700, 2450],
+    ['9ft × 2ft', 1530, 2205],
+    ['8ft × 2ft', 1360, 1960],
+  ]);
 });
 
 test('uses bundled image assets and database pricing in production mode', () => {
@@ -140,9 +169,9 @@ test('uses catalog price and IDs for each exact Aerocon size SKU', () => {
   const variants = getAerocon75Variants(products);
 
   assert.deepEqual(variants.map(({ id, rate, coverage }) => [id, rate]), [
-    [12, 1360],
-    [11, 1530],
-    [10, 1700],
+    [10, 2100],
+    [11, 1890],
+    [12, 1680],
   ]);
   assert.ok(variants.every(({ image }) => image === '/product-images/75mm/aerocon-75mm.png'));
 });
@@ -160,11 +189,11 @@ test('maps previously saved 1.75mm SKUs to their 75mm variants', () => {
   const variants = getAerocon75Variants(products);
 
   assert.deepEqual(variants.map(({ sku }) => sku), [
-    'AEROCON-SANDWICH-75-8FT',
-    'AEROCON-SANDWICH-75-9FT',
     'AEROCON-SANDWICH-75-10FT',
+    'AEROCON-SANDWICH-75-9FT',
+    'AEROCON-SANDWICH-75-8FT',
   ]);
-  assert.deepEqual(variants.map(({ id }) => id), [22, 21, 20]);
+  assert.deepEqual(variants.map(({ id }) => id), [20, 21, 22]);
   assert.ok(isAeroconSizeVariant({ sku: 'AEROCON-SANDWICH-175-8FT' }));
 });
 

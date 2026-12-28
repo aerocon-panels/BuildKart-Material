@@ -27,6 +27,7 @@ import {
   DEFAULT_SETTINGS,
   ensureBisonBoardProducts,
   getDiscountedUnitPrice,
+  getAeroconDiscountLabel,
   getMarketUnitPrice,
   INITIAL_PRODUCTS,
   mergeCatalogPrices,
@@ -828,7 +829,7 @@ function App() {
                 <p className="aerocon-detail-thickness">Thickness: {selectedAeroconSizeVariant.thickness}</p>
                 <div className="aerocon-detail-purchase">
                   <div className="aerocon-detail-price">
-                    <small>30% Discounted Price</small>
+                    <small>{getAeroconDiscountLabel(selectedAeroconSizeVariant)}</small>
                     <strong>{money(getDiscountedUnitPrice(selectedAeroconSizeVariant))}<span>/unit</span></strong>
                     <span className="old-price">M.R.P. <del>{money(getMarketUnitPrice(selectedAeroconSizeVariant))}</del></span>
                     <span>{selectedAeroconSizeVariant.dimensions} · {selectedAeroconSizeVariant.coverage} SFT</span>
@@ -880,7 +881,7 @@ function App() {
                 <div className="aerocon-detail-purchase">
                   {selectedAeroconVariant.priceAvailable ? (
                     <div className="aerocon-detail-price">
-                      <small>30% Discounted Price</small>
+                      <small>{getAeroconDiscountLabel(selectedAeroconVariant)}</small>
                       <strong>{money(getDiscountedUnitPrice(selectedAeroconVariant))}<span>/unit</span></strong>
                       <span className="old-price">M.R.P. <del>{money(getMarketUnitPrice(selectedAeroconVariant))}</del></span>
                       <span>{selectedAeroconVariant.spec}</span>
