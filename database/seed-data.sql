@@ -56,8 +56,8 @@ SELECT
     category.Id
 FROM (VALUES
     (N'AEROCON-SANDWICH-50', N'Aerocon Sandwich Panel',
-     N'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
-     N'50mm - 8ft x 2ft', CAST(1360.00 AS decimal(18,2)), N'Aerocon Panels'),
+    N'The 10ft 50mm panel suits longer, uninterrupted partition sections and can reduce the number of joins across a wall. Its lightweight aerated-concrete core offers fire resistance and sound insulation, with 20 SFT covered per piece.',
+    N'50mm - 10ft x 2ft', CAST(1700.00 AS decimal(18,2)), N'Aerocon Panels'),
     (N'AEROCON-SANDWICH-75-8FT', N'Aerocon Sandwich Partition Panel – 8ft',
      N'A perfect choice for strong and durable partition walls in residential and commercial spaces. The 75mm lightweight aerated-concrete panel offers excellent fire resistance and sound insulation, making it ideal for creating comfortable and reliable room partitions. Each 8ft × 2ft panel covers 16 sq. ft., ensuring easy installation and efficient space planning.',
      N'75mm - 8ft x 2ft', CAST(1360.00 AS decimal(18,2)), N'Aerocon Panels'),

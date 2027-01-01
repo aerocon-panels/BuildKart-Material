@@ -26,8 +26,7 @@ export function isAeroconPanelProduct(product) {
 
 export function getAeroconDiscountLabel(product) {
   const sku = String(product?.sku || '').toUpperCase();
-  const is50mm = product?.thickness === '50mm' || /^AEROCON-SANDWICH-50(-|$)/.test(sku);
-  return is50mm ? '31% Discounted Price' : '30% Discounted Price';
+  return '30% Discounted Price';
 }
 
 export function getMarketUnitPrice(product) {

@@ -13,6 +13,11 @@ function formatCreatedDate(value) {
   return Number.isNaN(date.getTime()) ? '—' : date.toLocaleString();
 }
 
+function csvValue(value) {
+  const text = String(value ?? '');
+  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
 export default function AdminDashboard({ onLogout }) {
   const [orders, setOrders] = useState([]);
   const [query, setQuery] = useState('');
@@ -26,6 +31,7 @@ export default function AdminDashboard({ onLogout }) {
   const [selectedOrder, setSelectedOrder] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [detailsError, setDetailsError] = useState('');
+  const [exporting, setExporting] = useState(false);
   const detailsController = useRef(null);
 
   useEffect(() => {
@@ -88,11 +94,61 @@ export default function AdminDashboard({ onLogout }) {
     setDetailsLoading(false);
   }
 
+  async function exportOrders() {
+    setExporting(true);
+    setError('');
+    try {
+      const result = await loadAdminOrders({
+        page: 1,
+        pageSize: 100000,
+        search: query,
+        status: statusFilter,
+      });
+      const rows = [
+        ['Order ID', 'Customer', 'Mobile', 'Location', 'Product', 'Thickness', 'Size', 'Quantity', 'Payment Status', 'Order Status', 'Created', 'Order Total'],
+        ...result.items.map((order) => [
+          order.orderNumber,
+          order.customerName,
+          order.customerMobile,
+          displayValue(order.customerLocation),
+          order.items?.[0]?.productName || order.notes || '—',
+          displayValue(order.thickness),
+          displayValue(order.size),
+          order.items?.reduce((sum, item) => sum + item.quantity, 0) || '—',
+          order.paymentStatus,
+          order.status,
+          formatCreatedDate(order.createdAtUtc),
+          order.total,
+        ]),
+      ];
+      const csv = `\ufeff${rows.map((row) => row.map(csvValue).join(',')).join('\r\n')}`;
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      const date = new Date().toISOString().slice(0, 10);
+      link.href = url;
+      link.download = `buildkart-order-requests-${date}.csv`;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+    } catch (exportError) {
+      setError(exportError.message);
+    } finally {
+      setExporting(false);
+    }
+  }
+
   return (
     <section className="section admin-dashboard">
       <div className="admin-dashboard-heading">
         <div><span className="eyebrow">BUILDKART ADMIN</span><h1>Order Requests</h1></div>
-        <button type="button" className="button button-outline" onClick={onLogout}>Log out</button>
+        <div className="admin-dashboard-actions">
+          <button type="button" className="button button-outline" onClick={exportOrders} disabled={exporting || loading}>
+            {exporting ? 'Exporting…' : 'Export Excel'}
+          </button>
+          <button type="button" className="button button-outline" onClick={onLogout}>Log out</button>
+        </div>
       </div>
       <div className="admin-order-filters">
         <label>Search by order ID, name or mobile

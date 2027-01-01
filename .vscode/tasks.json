@@ -430,6 +430,120 @@
 			],
 			"isBackground": false,
 			"problemMatcher": []
+		},
+		{
+			"label": "Start Cloudflare Worker",
+			"type": "shell",
+			"command": "npm run dev",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Start BuildKart Frontend",
+			"type": "shell",
+			"command": "npm run dev",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Start Cloudflare Worker API",
+			"type": "shell",
+			"command": "npm --prefix worker run dev",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Verify Worker Health",
+			"type": "shell",
+			"command": "curl.exe -i http://localhost:8787/api/health",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Start Cloudflare Worker API on 8787",
+			"type": "shell",
+			"command": "cd /d worker && npx wrangler dev --local --ip 127.0.0.1 --port 8787",
+			"args": [],
+			"isBackground": true,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Verify Local Admin Login",
+			"type": "shell",
+			"command": "curl.exe -i -X POST http://127.0.0.1:8787/api/admin/login -H \"Content-Type: application/json\" -d \"{\\\"username\\\":\\\"buildkart-local-admin\\\",\\\"password\\\":\\\"BuildKartLocalAdmin!2026\\\"}\"",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Build BuildKart Frontend",
+			"type": "shell",
+			"command": "npm run build",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Test Aerocon Variants",
+			"type": "shell",
+			"command": "npm test -- src/aeroconProducts.test.js",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Build Aerocon Update",
+			"type": "shell",
+			"command": "npm run build",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Test Aerocon and Price Labels",
+			"type": "shell",
+			"command": "npm test -- src/aeroconProducts.test.js src/data.test.js",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "test"
+		},
+		{
+			"label": "Update Local Aerocon Prices",
+			"type": "shell",
+			"command": "cd /d worker && npx wrangler d1 execute buildkartdb --local --file=aerocon-final-prices.sql",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [],
+			"group": "build"
+		},
+		{
+			"label": "Build Final Aerocon Update",
+			"type": "shell",
+			"command": "npm run build",
+			"args": [],
+			"isBackground": false,
+			"problemMatcher": [
+				"$tsc"
+			],
+			"group": "build"
 		}
 	]
 }

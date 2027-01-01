@@ -5,7 +5,7 @@ INSERT INTO Categories (Id, Name, Description, IsActive) VALUES
 (4, 'Elevation Planks', 'Decorative planks for building elevations.', 1);
 
 INSERT INTO Products (Id, Sku, Name, Description, Specification, UnitPrice, UnitOfMeasure, CategoryId, IsActive) VALUES
-(1, 'AEROCON-SANDWICH-50', 'Aerocon Sandwich Panel', 'Lightweight 50mm aerated-concrete partition panel with fire resistance and sound insulation. Each 8ft x 2ft panel covers 16 sq. ft.', '50mm - 8ft x 2ft', 1360, 'piece', 1, 1),
+(1, 'AEROCON-SANDWICH-50', 'Aerocon Sandwich Panel', 'Lightweight 50mm aerated-concrete partition panel with fire resistance and sound insulation. Each 10ft x 2ft panel covers 20 sq. ft.', '50mm - 10ft x 2ft', 1700, 'piece', 1, 1),
 (2, 'AEROCON-SANDWICH-75-8FT', 'Aerocon Sandwich Partition Panel – 8ft', 'Strong 75mm lightweight aerated-concrete partition panel with fire resistance and sound insulation. Covers 16 sq. ft.', '75mm - 8ft x 2ft', 1680, 'piece', 1, 1),
 (3, 'AEROCON-SANDWICH-75-9FT', 'Aerocon Sandwich Partition Panel – 9ft', 'Lightweight sandwich panel with core of aerated concrete. Fast installation, fire resistant, and sound insulating.', '75mm - 9ft x 2ft', 1890, 'piece', 1, 1),
 (4, 'AEROCON-SANDWICH-75-10FT', 'Aerocon Sandwich Partition Panel – 10ft', 'Lightweight sandwich panel with core of aerated concrete. Fast installation, fire resistant, and sound insulating.', '75mm - 10ft x 2ft', 2100, 'piece', 1, 1),

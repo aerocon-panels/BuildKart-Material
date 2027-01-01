@@ -33,14 +33,14 @@ test('exposes exactly the two requested Aerocon variants', () => {
   assert.notEqual(variants[0].id, 'existing-75mm-panel');
   assert.equal(variants[1].priceAvailable, true);
   assert.equal(variants[1].image, '/product-images/50mm/aerocon-50mm.png');
-  assert.equal(variants[1].dimensions, '8ft × 2ft');
-  assert.equal(variants[1].coverage, 16);
-  assert.equal(variants[1].rate, 1360);
-  assert.equal(variants[1].marketPrice, 1960);
-  assert.equal(variants[1].sellingPrice, 1360);
+  assert.equal(variants[1].dimensions, '10ft × 2ft');
+  assert.equal(variants[1].coverage, 20);
+  assert.equal(variants[1].rate, 1700);
+  assert.equal(variants[1].marketPrice, 2450);
+  assert.equal(variants[1].sellingPrice, 1700);
   assert.equal(
     variants[1].description,
-    'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
+    'The 10ft 50mm panel suits longer, uninterrupted partition sections and can reduce the number of joins across a wall. Its lightweight aerated-concrete core offers fire resistance and sound insulation, with 20 SFT covered per piece.',
   );
 });
 
@@ -141,9 +141,9 @@ test('uses supplied 75mm size data and the catalog price for the 50mm variant', 
       id: 42,
       name: 'Aerocon Sandwich Panel',
       category: 'Aerocon Panels',
-      spec: '50mm - 8ft x 2ft',
-      rate: 1360,
-      coverage: 16,
+      spec: '50mm - 10ft x 2ft',
+      rate: 1700,
+      coverage: 20,
       image: '/product-images/material-1.jpg',
       description: 'Lightweight insulated panel for partitions and exterior walls.',
     },
@@ -152,7 +152,7 @@ test('uses supplied 75mm size data and the catalog price for the 50mm variant', 
   assert.equal(variants[0].priceAvailable, true);
   assert.equal(variants[1].priceAvailable, true);
   assert.equal(variants[1].id, 42);
-  assert.equal(variants[1].rate, 1360);
+  assert.equal(variants[1].rate, 1700);
 });
 
 test('uses catalog price and IDs for each exact Aerocon size SKU', () => {

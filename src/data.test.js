@@ -15,9 +15,9 @@ test('uses final Aerocon prices and size-specific discount labels without anothe
     ['AEROCON-SANDWICH-75-10FT', 3000, 2100, '30% Discounted Price'],
     ['AEROCON-SANDWICH-75-9FT', 2700, 1890, '30% Discounted Price'],
     ['AEROCON-SANDWICH-75-8FT', 2400, 1680, '30% Discounted Price'],
-    ['AEROCON-SANDWICH-50-10FT', 2450, 1700, '31% Discounted Price'],
-    ['AEROCON-SANDWICH-50-9FT', 2205, 1530, '31% Discounted Price'],
-    ['AEROCON-SANDWICH-50-8FT', 1960, 1360, '31% Discounted Price'],
+    ['AEROCON-SANDWICH-50-10FT', 2450, 1700, '30% Discounted Price'],
+    ['AEROCON-SANDWICH-50-9FT', 2205, 1530, '30% Discounted Price'],
+    ['AEROCON-SANDWICH-50-8FT', 1960, 1360, '30% Discounted Price'],
   ];
 
   for (const [sku, marketPrice, sellingPrice, label] of prices) {

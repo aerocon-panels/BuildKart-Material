@@ -8,6 +8,15 @@ A responsive React and Vite storefront for building materials, backed by an opti
 - .NET 10 SDK (backend)
 - SQL Server is only needed when you choose to configure and use the API. It is not required to build or start the backend.
 
+## Production readiness checklist
+
+- [ ] **Logging:** Record application activities and errors.
+- [ ] **Rate limiting:** Protect APIs from excessive requests.
+- [ ] **Monitoring:** Track application health.
+- [ ] **Environment variables:** Keep sensitive configuration outside source control.
+
+Backup strategy is deferred. Firebase will be reviewed separately before deciding how customer and order data should be backed up.
+
 ## Run the frontend
 
 From the project root:

@@ -18,11 +18,11 @@ export const AEROCON_VARIANTS = [
     thickness: '50mm',
     sku: 'AEROCON-SANDWICH-50',
     image: '/product-images/50mm/aerocon-50mm.png',
-    dimensions: '8ft × 2ft',
-    coverage: 16,
-    rate: 1360,
-    marketPrice: 1960,
-    description: 'An ideal solution for lightweight and space-efficient interior partitions. The 50mm aerated-concrete panel provides reliable fire resistance and sound insulation while maximizing usable space. Perfect for residential and commercial applications, each 8ft × 2ft panel covers 16 sq. ft., making installation and area planning simple and convenient.',
+    dimensions: '10ft × 2ft',
+    coverage: 20,
+    rate: 1700,
+    marketPrice: 2450,
+    description: 'The 10ft 50mm panel suits longer, uninterrupted partition sections and can reduce the number of joins across a wall. Its lightweight aerated-concrete core offers fire resistance and sound insulation, with 20 SFT covered per piece.',
   },
 ];
 
@@ -225,6 +225,12 @@ export function getAeroconVariants(products, databasePricesOnly = false) {
     const source = variant.thickness === '75mm'
       ? getAerocon75Variants(products, databasePricesOnly).find((item) => item.sku === 'AEROCON-SANDWICH-75-10FT')
       : findAeroconVariantSource(
+        products,
+        'AEROCON-SANDWICH-50-10FT',
+        variant.thickness,
+        variant.dimensions,
+        databasePricesOnly,
+      ) || findAeroconVariantSource(
         products,
         variant.sku,
         variant.thickness,
